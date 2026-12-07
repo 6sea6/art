@@ -736,6 +736,7 @@
     .cam-ctl:hover { background: rgba(255, 255, 255, 0.14); }
     .cam-ctl:active { transform: scale(0.96); }
     .cam-ctl:disabled { opacity: 0.45; pointer-events: none; }
+    .cam-ctl.quant.is-on { color: #fde047; background: rgba(250, 204, 21, 0.16); }
     .cam-ctl.freeze { color: #67e8f9; }
     .cam-ctl.stop { color: #fda4af; }
 
@@ -1087,39 +1088,83 @@
       margin-top: -2px;
     }
 
-    input[type="range"] {
+    /* Custom pointer-captured rounds slider: large 34px touch target + touch-action:none
+       prevents Vivo/Android browser gesture hijacking and delivers silky 60/120fps drag */
+    .round-slider-wrap {
       --fill: 100%;
-      -webkit-appearance: none;
-      appearance: none;
+      position: relative;
       width: 100%;
-      height: 7px;
-      margin: 8px 0;
-      border-radius: 99px;
-      background: linear-gradient(90deg, var(--accent-bright) 0%, #3b82f6 var(--fill), #e2e8f0 var(--fill), #e2e8f0 100%);
-      outline: none;
+      height: 34px;
+      display: flex;
+      align-items: center;
       cursor: pointer;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
     }
 
-    input[type="range"]::-webkit-slider-thumb {
-      -webkit-appearance: none;
-      appearance: none;
+    .round-track {
+      position: relative;
+      width: 100%;
+      height: 7px;
+      border-radius: 99px;
+      background: #e2e8f0;
+      pointer-events: none;
+    }
+
+    .round-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      width: var(--fill);
+      border-radius: inherit;
+      background: linear-gradient(90deg, var(--accent-bright) 0%, #3b82f6 100%);
+    }
+
+    .round-ticks {
+      position: absolute;
+      inset: 0 3px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .round-ticks span {
+      width: 3px;
+      height: 3px;
+      border-radius: 50%;
+      background: rgba(15, 23, 42, 0.22);
+    }
+
+    .round-thumb {
+      position: absolute;
+      top: 50%;
+      left: var(--fill);
+      transform: translate(-50%, -50%);
       width: 24px;
       height: 24px;
       border-radius: 50%;
       background: #ffffff;
       border: 4px solid var(--accent-bright);
       box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
-      cursor: pointer;
+      will-change: left, transform;
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
     }
 
-    input[type="range"]::-moz-range-thumb {
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: #ffffff;
-      border: 4px solid var(--accent-bright);
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
-      cursor: pointer;
+    .round-slider-wrap.dragging .round-thumb {
+      transform: translate(-50%, -50%) scale(1.14);
+      box-shadow: 0 0 0 6px rgba(6, 182, 212, 0.22), 0 3px 10px rgba(15, 23, 42, 0.28);
+    }
+
+    .range-sr {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      opacity: 0;
+      pointer-events: none;
     }
 
     .key-input {
@@ -1297,7 +1342,7 @@
       .m-tab { padding: 6px 4px; }
       .mode-card { padding: 6px 8px; }
       .range-scale { display: none; }
-      input[type="range"] { margin: 5px 0; }
+      .round-slider-wrap { height: 28px; }
       .control-group { gap: 4px; padding-top: 0; }
     }
 
@@ -1306,13 +1351,14 @@
       .tag-left { left: 6px; }
       .tag-right { right: 6px; }
       .cam-overlay { bottom: 6px; padding: 3px; gap: 2px; }
-      .cam-ctl { font-size: 10.5px; padding: 4px 7px; }
+      .cam-ctl { font-size: 10.5px; padding: 4px 6px; gap: 2px; }
+      .cam-ctl svg { display: none; }
     }
 
     @media (max-width: 899px) and (orientation: landscape) and (max-height: 540px) {
       .mode-card { padding: 6px 8px; }
       .range-scale { display: none; }
-      input[type="range"] { margin: 5px 0; }
+      .round-slider-wrap { height: 28px; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1386,7 +1432,11 @@
           <div class="cam-overlay hidden" id="camOverlayBar" role="toolbar" aria-label="摄像头实时控制">
             <button id="btnCamFlip" class="cam-ctl" type="button" title="翻转前置或后置主摄">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 1l4 4-4 4"></path><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><path d="M7 23l-4-4 4-4"></path><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
-              翻转镜头
+              翻转
+            </button>
+            <button id="btnCamQuant" class="cam-ctl quant is-on" type="button" title="切换色阶量化（去噪凸显ECB轮廓）或原画实拍">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"></rect><rect x="14" y="3" width="7" height="7" rx="1"></rect><rect x="3" y="14" width="7" height="7" rx="1"></rect><rect x="14" y="14" width="7" height="7" rx="1"></rect></svg>
+              <span id="camQuantText">色阶</span>
             </button>
             <button id="btnCamFreeze" class="cam-ctl freeze" type="button" title="定格当前实时帧">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3" fill="currentColor"></circle></svg>
@@ -1483,7 +1533,17 @@
               <button id="btnRoundInc" class="step-btn" type="button" aria-label="增加一轮">+</button>
             </div>
           </div>
-          <input id="rangeRounds" type="range" min="1" max="10" step="1" value="10" aria-labelledby="roundLabel" />
+          <div class="round-slider-wrap" id="roundSliderWrap">
+            <div class="round-track" aria-hidden="true">
+              <div class="round-fill" id="roundFill"></div>
+              <div class="round-ticks">
+                <span></span><span></span><span></span><span></span><span></span>
+                <span></span><span></span><span></span><span></span><span></span>
+              </div>
+              <div class="round-thumb" id="roundThumb"></div>
+            </div>
+            <input id="rangeRounds" class="range-sr" type="range" min="1" max="10" step="1" value="10" aria-labelledby="roundLabel" />
+          </div>
           <div class="range-scale"><span>1</span><span id="rangeMaxHint">10 · 标准 AES-128</span></div>
         </div>
       </div>
@@ -1553,7 +1613,7 @@
         <li><strong>AES-CBC / CTR：</strong>引入链式异或或递增计数器，彻底消除统计规律，信息熵逼近极限 8.000 bits/byte；实时摄像头模式下每帧自动递增独立 Nonce/IV，防止密钥流复用泄露动态轮廓。</li>
         <li><strong>1-bit 雪崩：</strong>仅翻转 128 位密钥中的单个比特，CBC/CTR 模式下约 50% 密文比特随之翻转；切到「1-bit 差分」可观察异或图。</li>
         <li><strong>Arnold 猫映射：</strong>按 <code>(x+y, x+2y) mod N</code> 周期性折叠像素坐标，不改变色彩分布但制造空间混沌。</li>
-        <li><strong>实时摄像头 & 本地运算：</strong>所有图像与实时摄像头视频流均在浏览器本地逐帧加密（默认后置主摄，支持翻转镜头、实时换算法/轮数与画面定格），不上传服务器。双击画布可快速将对比线归中。</li>
+        <li><strong>实时摄像头 & 本地运算：</strong>所有图像与实时摄像头视频流均在浏览器本地逐帧加密（默认后置主摄与去噪「色阶」模式以便直观观察 ECB 轮廓泄露，可一键切换「原画」、翻转镜头与画面定格），不上传服务器。双击画布可快速将对比线归中。</li>
       </ul>
     </div>
   </div>
@@ -1658,6 +1718,18 @@
       const diffCtx = diffCanvas.getContext('2d');
       const diffImgData = diffCtx.createImageData(SIZE, SIZE);
 
+      // Offscreen 160x160 denoiser + 4-level LUT for live camera "色阶" mode (exposes real AES-ECB silhouettes)
+      const QUANT_SIZE = 160;
+      const camQuantCanvas = document.createElement('canvas');
+      camQuantCanvas.width = QUANT_SIZE;
+      camQuantCanvas.height = QUANT_SIZE;
+      const camQuantCtx = camQuantCanvas.getContext('2d', { willReadFrequently: true });
+      const quantRowBuf = new Uint8Array(QUANT_SIZE * 3);
+      const QUANT_LUT = new Uint8Array(256);
+      for (let i = 0; i < 256; i++) {
+        QUANT_LUT[i] = Math.round(Math.round(i / 85) * 85);
+      }
+
       // Scratch buffers allocated once to prevent per-frame GC stalls during live camera
       const rgbInBuf = new Uint8Array(RGB_BYTES);
       const rgbOutBuf = new Uint8Array(RGB_BYTES);
@@ -1677,6 +1749,7 @@
         cameraActive: false,
         cameraStarting: false,
         cameraFacing: 'environment',
+        cameraQuantize: true,
         cameraDeviceId: null,
         cameraStream: null,
         rafId: null,
@@ -1699,6 +1772,7 @@
       const valCipherEntropy = document.getElementById('valCipherEntropy');
       const entropyFill = document.getElementById('entropyFill');
       const valAvalanche = document.getElementById('valAvalanche');
+      const roundSliderWrap = document.getElementById('roundSliderWrap');
       const rangeRounds = document.getElementById('rangeRounds');
       const valRounds = document.getElementById('valRounds');
       const roundLabel = document.getElementById('roundLabel');
@@ -1714,6 +1788,8 @@
       const quickCamLabel = document.getElementById('quickCamLabel');
       const camOverlayBar = document.getElementById('camOverlayBar');
       const btnCamFlip = document.getElementById('btnCamFlip');
+      const btnCamQuant = document.getElementById('btnCamQuant');
+      const camQuantText = document.getElementById('camQuantText');
       const btnCamFreeze = document.getElementById('btnCamFreeze');
       const btnCamStop = document.getElementById('btnCamStop');
       const tabSource = document.getElementById('tabSource');
@@ -1735,7 +1811,7 @@
         return state.mode === 'arnold' ? 'Arnold' : `AES-${state.mode.toUpperCase()}`;
       }
 
-      function updateModeUI() {
+      function updateModeUI(visualFillPct) {
         const isArnold = state.mode === 'arnold';
         const compact = window.innerWidth < 900;
         roundLabel.textContent = isArnold ? '迭代次数' : '加密轮数';
@@ -1743,8 +1819,8 @@
         rangeMaxHint.textContent = isArnold ? '10 次' : '10 · 标准 AES-128';
         btnRoundDec.disabled = state.rounds <= 1;
         btnRoundInc.disabled = state.rounds >= 10;
-        const pct = ((state.rounds - 1) / 9) * 100;
-        rangeRounds.style.setProperty('--fill', `${pct}%`);
+        const pct = typeof visualFillPct === 'number' ? visualFillPct : ((state.rounds - 1) / 9) * 100;
+        roundSliderWrap.style.setProperty('--fill', `${pct.toFixed(2)}%`);
         if (isArnold) {
           algoChip.textContent = `ARNOLD · ×${state.rounds}`;
         } else {
@@ -1752,6 +1828,11 @@
             ? `${state.mode.toUpperCase()} · R${state.rounds}`
             : `AES-128-${state.mode.toUpperCase()} · R${state.rounds}`;
         }
+      }
+
+      function updateQuantUI() {
+        btnCamQuant.classList.toggle('is-on', state.cameraQuantize);
+        camQuantText.textContent = state.cameraQuantize ? '色阶' : '原画';
       }
 
       window.addEventListener('resize', updateModeUI);
@@ -2319,8 +2400,13 @@
         renderStage();
       });
 
+      canvasFrame.addEventListener('touchmove', (e) => {
+        if (dragging && state.view === 'split') e.preventDefault();
+      }, { passive: false });
+
       // Prevent camera overlay taps from dragging split line
       camOverlayBar.addEventListener('pointerdown', (e) => e.stopPropagation());
+      camOverlayBar.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
 
       // ============================================================
       // 6. Real-Time Camera Encryption & Upload
@@ -2392,14 +2478,58 @@
         const sx = (vw - side) * 0.5;
         const sy = (vh - side) * 0.5;
 
-        srcCtx.save();
-        if (state.cameraFacing === 'user') {
-          // Selfie mirror so head movement feels natural
-          srcCtx.translate(SIZE, 0);
-          srcCtx.scale(-1, 1);
+        if (state.cameraQuantize) {
+          // Hardware 2x box-average + 3-tap horizontal denoise + 4-level posterization:
+          // honestly removes CMOS sensor noise from the plaintext so AES-ECB's real block leakage stands out
+          camQuantCtx.save();
+          camQuantCtx.imageSmoothingEnabled = true;
+          if (state.cameraFacing === 'user') {
+            camQuantCtx.translate(QUANT_SIZE, 0);
+            camQuantCtx.scale(-1, 1);
+          }
+          camQuantCtx.drawImage(cameraVideo, sx, sy, side, side, 0, 0, QUANT_SIZE, QUANT_SIZE);
+          camQuantCtx.restore();
+
+          const qImg = camQuantCtx.getImageData(0, 0, QUANT_SIZE, QUANT_SIZE);
+          const d = qImg.data;
+          const rowStride = QUANT_SIZE * 4;
+          for (let y = 0; y < QUANT_SIZE; y++) {
+            const rowBase = y * rowStride;
+            for (let x = 0; x < QUANT_SIZE; x++) {
+              const i = rowBase + (x << 2);
+              const l = x > 0 ? i - 4 : i;
+              const r = x < QUANT_SIZE - 1 ? i + 4 : i;
+              const q = x * 3;
+              quantRowBuf[q]     = QUANT_LUT[(d[l]     + (d[i]     << 1) + d[r])     >> 2];
+              quantRowBuf[q + 1] = QUANT_LUT[(d[l + 1] + (d[i + 1] << 1) + d[r + 1]) >> 2];
+              quantRowBuf[q + 2] = QUANT_LUT[(d[l + 2] + (d[i + 2] << 1) + d[r + 2]) >> 2];
+            }
+            for (let x = 0; x < QUANT_SIZE; x++) {
+              const i = rowBase + (x << 2);
+              const q = x * 3;
+              d[i]     = quantRowBuf[q];
+              d[i + 1] = quantRowBuf[q + 1];
+              d[i + 2] = quantRowBuf[q + 2];
+              d[i + 3] = 255;
+            }
+          }
+          camQuantCtx.putImageData(qImg, 0, 0);
+
+          srcCtx.save();
+          srcCtx.imageSmoothingEnabled = false;
+          srcCtx.drawImage(camQuantCanvas, 0, 0, SIZE, SIZE);
+          srcCtx.restore();
+        } else {
+          srcCtx.save();
+          srcCtx.imageSmoothingEnabled = true;
+          if (state.cameraFacing === 'user') {
+            // Selfie mirror so head movement feels natural
+            srcCtx.translate(SIZE, 0);
+            srcCtx.scale(-1, 1);
+          }
+          srcCtx.drawImage(cameraVideo, sx, sy, side, side, 0, 0, SIZE, SIZE);
+          srcCtx.restore();
         }
-        srcCtx.drawImage(cameraVideo, sx, sy, side, side, 0, 0, SIZE, SIZE);
-        srcCtx.restore();
 
         state.plainData.set(srcCtx.getImageData(0, 0, SIZE, SIZE).data);
         state.frameNonce = (state.frameNonce + 1) >>> 0;
@@ -2708,6 +2838,18 @@
         const nextFacing = state.cameraFacing === 'environment' ? 'user' : 'environment';
         startCamera(nextFacing, { isFlip: true });
       });
+      btnCamQuant.addEventListener('click', (e) => {
+        e.stopPropagation();
+        state.cameraQuantize = !state.cameraQuantize;
+        updateQuantUI();
+        if (state.cameraActive) {
+          lastCamTick = 0;
+          captureAndEncryptCameraFrame(performance.now());
+        }
+        showToast(state.cameraQuantize
+          ? '色阶模式：去噪凸显 AES-ECB 轮廓泄露'
+          : '原画模式：24-bit 实拍（含镜头噪点）');
+      });
 
       document.addEventListener('visibilitychange', () => {
         if (!state.cameraActive) return;
@@ -2804,16 +2946,88 @@
         });
       });
 
-      function setRounds(val) {
-        const next = Math.max(1, Math.min(10, val));
-        if (next === state.rounds) return;
+      let roundRenderRaf = null;
+      function scheduleRoundRender() {
+        if (roundRenderRaf !== null) return;
+        roundRenderRaf = requestAnimationFrame(() => {
+          roundRenderRaf = null;
+          processAndRender();
+        });
+      }
+
+      function setRounds(val, opts) {
+        const next = Math.max(1, Math.min(10, Math.round(val)));
+        const visualPct = opts && typeof opts.visualPct === 'number' ? opts.visualPct : undefined;
+        const deferred = Boolean(opts && opts.deferred);
+        if (next === state.rounds) {
+          if (visualPct !== undefined) roundSliderWrap.style.setProperty('--fill', `${visualPct.toFixed(2)}%`);
+          return;
+        }
         state.rounds = next;
         rangeRounds.value = String(next);
-        updateModeUI();
+        updateModeUI(visualPct);
         state.prevCipherData = null;
         state.prevKeyHex = null;
-        processAndRender();
+        if (deferred) {
+          scheduleRoundRender();
+        } else {
+          if (roundRenderRaf !== null) {
+            cancelAnimationFrame(roundRenderRaf);
+            roundRenderRaf = null;
+          }
+          processAndRender();
+        }
       }
+
+      // Pointer + Touch captured continuous drag so Vivo/Android browsers never hijack or stutter the slider
+      let roundDragging = false;
+      function updateRoundFromClientX(clientX, deferred) {
+        const rect = roundSliderWrap.getBoundingClientRect();
+        if (rect.width <= 0) return;
+        const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+        const pct = ratio * 100;
+        const next = Math.round(1 + ratio * 9);
+        setRounds(next, { visualPct: pct, deferred });
+      }
+
+      roundSliderWrap.addEventListener('pointerdown', (e) => {
+        roundDragging = true;
+        roundSliderWrap.classList.add('dragging');
+        if (typeof roundSliderWrap.setPointerCapture === 'function') {
+          try { roundSliderWrap.setPointerCapture(e.pointerId); } catch (_) {}
+        }
+        updateRoundFromClientX(e.clientX, false);
+      });
+      roundSliderWrap.addEventListener('pointermove', (e) => {
+        if (!roundDragging) return;
+        updateRoundFromClientX(e.clientX, true);
+      });
+      function endRoundDrag() {
+        if (!roundDragging) return;
+        roundDragging = false;
+        roundSliderWrap.classList.remove('dragging');
+        // Snap thumb cleanly onto the final integer round tick
+        updateModeUI();
+      }
+      roundSliderWrap.addEventListener('pointerup', endRoundDrag);
+      roundSliderWrap.addEventListener('pointercancel', endRoundDrag);
+
+      // Explicit non-passive touch listeners block Vivo Browser's swipe-back & scroll hijacking
+      roundSliderWrap.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches.length) {
+          e.preventDefault();
+          roundDragging = true;
+          roundSliderWrap.classList.add('dragging');
+          updateRoundFromClientX(e.touches[0].clientX, false);
+        }
+      }, { passive: false });
+      roundSliderWrap.addEventListener('touchmove', (e) => {
+        if (!roundDragging || !e.touches || !e.touches.length) return;
+        e.preventDefault();
+        updateRoundFromClientX(e.touches[0].clientX, true);
+      }, { passive: false });
+      roundSliderWrap.addEventListener('touchend', endRoundDrag);
+      roundSliderWrap.addEventListener('touchcancel', endRoundDrag);
 
       rangeRounds.addEventListener('input', () => {
         setRounds(parseInt(rangeRounds.value, 10));
@@ -3316,6 +3530,7 @@
       }
 
       updateModeUI();
+      updateQuantUI();
       updateKeyUI();
       drawSample('uestc');
     })();
