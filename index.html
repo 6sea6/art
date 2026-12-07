@@ -34,6 +34,7 @@
       --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
       --font-mono: ui-monospace, "JetBrains Mono", "Cascadia Mono", SFMono-Regular, Menlo, Consolas, monospace;
       --content-w: 1180px;
+      --topbar-h: 46px;
     }
 
     * {
@@ -48,8 +49,9 @@
       color: var(--text);
       font-family: var(--font-sans);
       line-height: 1.45;
-      overflow-x: hidden;
+      overflow-x: clip;
       min-height: 100vh;
+      min-height: 100dvh;
       -webkit-font-smoothing: antialiased;
     }
 
@@ -99,26 +101,27 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
-      padding: 10px 16px;
+      gap: 10px;
+      padding: 7px 12px;
+      min-height: var(--topbar-h);
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 11px;
+      gap: 9px;
       min-width: 0;
     }
 
     .brand-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 10px;
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
       background: linear-gradient(135deg, var(--accent-bright) 0%, var(--accent-2) 100%);
       display: grid;
       place-items: center;
       flex-shrink: 0;
-      box-shadow: 0 6px 16px rgba(6, 182, 212, 0.30);
+      box-shadow: 0 5px 14px rgba(6, 182, 212, 0.28);
     }
 
     .brand-text {
@@ -128,16 +131,16 @@
     }
 
     .brand-title {
-      font-size: 16px;
+      font-size: 15px;
       font-weight: 700;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.03em;
       white-space: nowrap;
       line-height: 1.2;
     }
 
     .brand-sub {
       font-family: var(--font-mono);
-      font-size: 10.5px;
+      font-size: 10px;
       color: var(--muted);
       letter-spacing: 0.08em;
       white-space: nowrap;
@@ -148,7 +151,7 @@
     .top-actions {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       flex-shrink: 0;
     }
 
@@ -216,24 +219,123 @@
     }
 
     /* ---------- Layout ----------
-       Mobile: one column — stage, metrics, then controls.
-       Desktop: the stage spans every row of the right column, so both
-       columns always end on the same line; the image fills the stage. */
+       Mobile portrait (<900px): Sticky stage + compact metrics + tabbed control deck,
+       sized so the live image and algorithm/rounds controls stay visible together on one screen.
+       Mobile landscape: 2-column side-by-side studio.
+       Desktop (>=900px): 2-column workspace — full-height stage on left, all panels stacked on right. */
     .workspace {
       max-width: var(--content-w);
       margin: 0 auto;
-      padding: 14px 14px calc(24px + env(safe-area-inset-bottom));
+      padding: 6px 10px calc(10px + env(safe-area-inset-bottom));
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      gap: 14px;
+      gap: 6px;
     }
 
     .controls-col { display: contents; }
-    .stage-card { order: 0; }
+    .stage-card {
+      order: 0;
+      position: sticky;
+      top: calc(var(--topbar-h) + 4px);
+      z-index: 20;
+    }
     .metrics-panel { order: 1; }
-    .panel { order: 2; }
+    .mobile-tabs { order: 2; }
+    .panel { order: 3; display: none; }
+    .panel.mob-active { display: flex; }
+
+    /* Mobile segmented tabs */
+    .mobile-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      padding: 4px;
+      border-radius: 13px;
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    }
+
+    .m-tab {
+      position: relative;
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 6px;
+      border-radius: 9px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .m-tab svg { flex-shrink: 0; }
+    .m-tab:hover { color: var(--text); }
+
+    .m-tab.active {
+      background: var(--surface-solid);
+      color: var(--accent);
+      border-color: var(--accent-ring);
+      box-shadow: 0 2px 8px rgba(8, 145, 178, 0.14);
+    }
+
+    .m-tab-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--danger);
+      animation: pulse 1.2s infinite;
+      display: none;
+    }
+
+    .m-tab.has-live .m-tab-dot { display: inline-block; }
+
+    @media (max-width: 899px) {
+      .panel .panel-title,
+      .metrics-panel .panel-title { display: none; }
+      .stage-hint { display: none; }
+      .brand-sub { display: none; }
+    }
+
+    /* Mobile landscape: side-by-side so image and controls stay visible together */
+    @media (max-width: 899px) and (orientation: landscape) and (max-height: 540px) {
+      .workspace {
+        grid-template-columns: minmax(0, 1fr) minmax(260px, 46vw);
+        grid-template-rows: auto auto 1fr;
+        grid-template-areas:
+          "stage metrics"
+          "stage tabs"
+          "stage panel";
+        align-items: start;
+        gap: 6px 10px;
+        padding: 6px 12px;
+      }
+      .stage-card {
+        grid-area: stage;
+        top: calc(var(--topbar-h) + 4px);
+        overflow: hidden;
+      }
+      .stage-header .pill { padding: 4px 7px; font-size: 11px; }
+      .stage-header .algo-chip { font-size: 10px; padding: 3px 6px; }
+      .stage-header .quick-cam-btn { padding: 0 6px; height: 26px; }
+      .stage-header .quick-cam-btn .qcam-label { display: none; }
+      .metrics-panel { grid-area: metrics; }
+      .mobile-tabs { grid-area: tabs; }
+      .panel.mob-active { grid-area: panel; padding: 8px 9px; gap: 6px; }
+      .mode-card { padding: 6px 8px; }
+      .range-scale { display: none; }
+      input[type="range"] { margin: 5px 0; }
+    }
 
     @media (min-width: 900px) {
+      :root { --topbar-h: 60px; }
       .workspace {
         grid-template-columns: minmax(0, 1fr) 360px;
         grid-template-areas:
@@ -242,12 +344,17 @@
           "stage key"
           "stage metrics";
         align-items: start;
-        padding: 22px 24px 36px;
-        column-gap: 22px;
-        row-gap: 14px;
+        padding: 16px 24px 24px;
+        column-gap: 20px;
+        row-gap: 11px;
       }
-      .topbar-inner { padding: 12px 24px; }
-      .stage-card { grid-area: stage; align-self: stretch; }
+      .topbar-inner { padding: 10px 24px; }
+      .brand-icon { width: 34px; height: 34px; border-radius: 10px; }
+      .brand-title { font-size: 16px; }
+      .brand-sub { display: block; font-size: 10.5px; }
+      .mobile-tabs { display: none; }
+      .stage-card { grid-area: stage; align-self: stretch; position: static; }
+      .panel { display: flex; }
       .panel-source { grid-area: source; }
       .panel-cipher { grid-area: cipher; }
       .panel-key { grid-area: key; }
@@ -263,38 +370,44 @@
 
     /* ---------- Stage ---------- */
     .stage-card {
-      padding: 14px;
+      padding: 9px 10px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
+      gap: 7px;
       min-width: 0;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
     }
 
     @media (min-width: 900px) {
-      .stage-card { padding: 18px; }
+      .stage-card { padding: 16px; gap: 11px; }
     }
 
     .stage-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
+      gap: 6px;
+      flex-wrap: nowrap;
+      min-width: 0;
     }
 
     .stage-status {
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       margin-left: auto;
+      min-width: 0;
+      flex-shrink: 0;
     }
 
     .view-pills {
       display: inline-flex;
       background: var(--surface-2);
-      padding: 3px;
-      border-radius: 11px;
+      padding: 2px;
+      border-radius: 10px;
       border: 1px solid var(--border);
+      flex-shrink: 0;
     }
 
     .pill {
@@ -302,12 +415,18 @@
       background: transparent;
       color: var(--muted);
       font-family: inherit;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 600;
-      padding: 6px 13px;
-      border-radius: 8px;
+      padding: 5px 10px;
+      border-radius: 7.5px;
       cursor: pointer;
+      white-space: nowrap;
       transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    @media (min-width: 900px) {
+      .view-pills { padding: 3px; border-radius: 11px; }
+      .pill { font-size: 12.5px; padding: 6px 13px; border-radius: 8px; }
     }
 
     .pill:hover { color: var(--text); }
@@ -320,33 +439,77 @@
 
     .algo-chip {
       font-family: var(--font-mono);
-      font-size: 11.5px;
-      font-weight: 600;
+      font-size: 10.5px;
+      font-weight: 700;
       color: var(--text-2);
       background: var(--surface-2);
       border: 1px solid var(--border);
-      padding: 5px 10px;
+      padding: 4px 8px;
       border-radius: 999px;
       white-space: nowrap;
+    }
+
+    @media (min-width: 900px) {
+      .algo-chip { font-size: 11.5px; padding: 5px 10px; }
+    }
+
+    .quick-cam-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--surface-solid);
+      color: var(--text-2);
+      height: 28px;
+      padding: 0 8px;
+      border-radius: 8px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .quick-cam-btn:hover {
+      border-color: var(--accent-ring);
+      color: var(--accent);
+    }
+
+    .quick-cam-btn.is-live {
+      background: var(--danger-dim);
+      border-color: rgba(225, 29, 72, 0.35);
+      color: var(--danger);
+    }
+
+    .quick-cam-btn .qcam-label { display: none; }
+    @media (min-width: 480px) {
+      .quick-cam-btn .qcam-label { display: inline; }
+    }
+    @media (min-width: 900px) {
+      .quick-cam-btn { display: none; }
     }
 
     .live-pill {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      font-size: 11px;
+      gap: 5px;
+      font-size: 10.5px;
       font-weight: 700;
       font-family: var(--font-mono);
       color: var(--danger);
       background: var(--danger-dim);
-      padding: 4px 10px;
+      padding: 3px 8px;
       border-radius: 999px;
       border: 1px solid rgba(225, 29, 72, 0.30);
+      white-space: nowrap;
     }
 
     .dot {
-      width: 7px;
-      height: 7px;
+      width: 6.5px;
+      height: 6.5px;
       border-radius: 50%;
       background: var(--danger);
       animation: pulse 1.2s infinite;
@@ -364,20 +527,36 @@
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
     }
 
     .canvas-frame {
       position: relative;
-      width: 100%;
+      /* Mobile portrait: dynamically size square canvas so metrics + algorithm & rounds fit on one screen */
+      width: min(100%, max(156px, calc(100vh - 426px)));
+      width: min(100%, max(156px, calc(100dvh - 426px)));
       aspect-ratio: 1 / 1;
       background: repeating-conic-gradient(#e9eef5 0% 25%, #f5f7fb 0% 50%) 0 0 / 20px 20px;
       border-radius: 12px;
       overflow: hidden;
       border: 1px solid var(--border-strong);
-      box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
-      touch-action: none;
+      box-shadow: 0 10px 26px rgba(15, 23, 42, 0.14);
+      touch-action: pan-y;
       user-select: none;
+    }
+
+    @media (min-width: 600px) and (max-width: 899px) {
+      .canvas-frame {
+        width: min(100%, 420px, max(200px, calc(100vh - 426px)));
+        width: min(100%, 420px, max(200px, calc(100dvh - 426px)));
+      }
+    }
+
+    @media (max-width: 899px) and (orientation: landscape) and (max-height: 540px) {
+      .canvas-frame {
+        width: min(100%, max(150px, calc(100vh - 114px)));
+        width: min(100%, max(150px, calc(100dvh - 114px)));
+      }
     }
 
     @media (min-width: 900px) {
@@ -390,12 +569,15 @@
       .canvas-frame {
         width: min(100%, 560px);
         /* leave room for the one-line hint under the square */
-        width: min(100cqw, calc(100cqh - 28px));
+        width: min(100cqw, calc(100cqh - 26px));
         flex-shrink: 0;
       }
     }
 
-    .canvas-frame.is-split { cursor: ew-resize; }
+    .canvas-frame.is-split {
+      cursor: ew-resize;
+      touch-action: none;
+    }
 
     .canvas-frame canvas {
       display: block;
@@ -482,14 +664,14 @@
     .canvas-empty {
       position: absolute;
       inset: 0;
-      z-index: 8;
+      z-index: 9;
       display: grid;
       place-items: center;
-      padding: 20px;
-      background: rgba(238, 243, 251, 0.6);
+      padding: 16px;
+      background: rgba(238, 243, 251, 0.65);
       backdrop-filter: blur(4px);
       -webkit-backdrop-filter: blur(4px);
-      pointer-events: none;
+      pointer-events: auto;
     }
 
     .canvas-empty-card {
@@ -498,8 +680,8 @@
       background: var(--surface-solid);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 16px 18px;
-      font-size: 13px;
+      padding: 14px 16px;
+      font-size: 12.5px;
       color: var(--text-2);
       box-shadow: var(--shadow);
     }
@@ -512,6 +694,61 @@
     }
 
     .canvas-empty-card .hl { color: var(--danger); font-weight: 700; }
+
+    /* Floating live camera toolbar inside bottom of canvas (zero layout shift) */
+    .cam-overlay {
+      position: absolute;
+      left: 50%;
+      bottom: 10px;
+      transform: translateX(-50%);
+      z-index: 8;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.74);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 6px 20px rgba(15, 23, 42, 0.35);
+      max-width: calc(100% - 16px);
+    }
+
+    .cam-ctl {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: #f1f5f9;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .cam-ctl:hover { background: rgba(255, 255, 255, 0.14); }
+    .cam-ctl:active { transform: scale(0.96); }
+    .cam-ctl.freeze { color: #67e8f9; }
+    .cam-ctl.stop { color: #fda4af; }
+
+    /* Keep <video> rendered (never display:none) so iOS Safari & mobile WebViews decode live frames */
+    .camera-video-hidden {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 2px;
+      height: 2px;
+      opacity: 0.001;
+      pointer-events: none;
+      z-index: -1;
+    }
 
     .stage-hint {
       text-align: center;
@@ -605,33 +842,41 @@
       background: rgba(15, 23, 42, 0.45);
     }
 
+    /* ---------- Panels ---------- */
+    .panel,
+    .metrics-panel {
+      padding: 12px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      min-width: 0;
+    }
+
     /* Desktop (narrow 360px column): unit sits under the label so all three fit side by side */
     @media (min-width: 900px) {
-      .metric-box { padding: 9px 10px 10px; }
+      .metric-box { padding: 8px 10px 9px; }
       .metric-head {
         flex-direction: column;
         align-items: flex-start;
         gap: 0;
-        margin-bottom: 3px;
+        margin-bottom: 2px;
       }
       .metric-value { font-size: 18px; }
     }
 
-    @media (max-width: 420px) {
-      .metrics-grid { gap: 7px; }
-      .metric-box { padding: 9px 9px 10px; }
-      .metric-value { font-size: 16px; }
+    /* Mobile compact metrics strip & control deck (placed AFTER base .panel/.metrics-panel) */
+    @media (max-width: 899px) {
+      .metrics-panel { padding: 6px 8px; gap: 0; }
+      .metrics-grid { gap: 6px; }
+      .metric-box { padding: 4px 8px 5px; border-radius: 10px; }
+      .metric-head { margin-bottom: 1px; }
+      .metric-label { font-size: 10.5px; }
       .metric-unit { display: none; }
-    }
-
-    /* ---------- Panels ---------- */
-    .panel,
-    .metrics-panel {
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 11px;
-      min-width: 0;
+      .metric-value { font-size: 14.5px; line-height: 1.18; }
+      .meter { height: 3.5px; margin-top: 3.5px; }
+      .panel { padding: 9px 10px; gap: 7px; }
+      .panel.mob-active { display: flex; }
+      .panel:not(.mob-active) { display: none; }
     }
 
     .panel-title {
@@ -708,7 +953,7 @@
     .mode-grid {
       display: grid;
       grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
+      gap: 7px;
     }
 
     .mode-card {
@@ -717,11 +962,16 @@
       border: 1px solid var(--border);
       background: var(--inset);
       border-radius: 11px;
-      padding: 10px 11px;
+      padding: 8px 10px;
       cursor: pointer;
       font-family: inherit;
       color: inherit;
       transition: background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    @media (min-width: 900px) {
+      .mode-grid { gap: 8px; }
+      .mode-card { padding: 9px 11px; }
     }
 
     .mode-card:hover { border-color: var(--border-strong); }
@@ -735,8 +985,8 @@
     .mode-card.active::after {
       content: "";
       position: absolute;
-      top: 10px;
-      right: 10px;
+      top: 9px;
+      right: 9px;
       width: 7px;
       height: 7px;
       border-radius: 50%;
@@ -745,7 +995,7 @@
 
     .mode-name {
       font-family: var(--font-mono);
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 700;
       color: var(--text);
     }
@@ -753,9 +1003,12 @@
     .mode-card.active .mode-name { color: var(--accent); }
 
     .mode-desc {
-      font-size: 11.5px;
+      font-size: 11px;
       color: var(--muted);
       margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .mode-tag {
@@ -774,8 +1027,8 @@
     .control-group {
       display: flex;
       flex-direction: column;
-      gap: 8px;
-      padding-top: 4px;
+      gap: 6px;
+      padding-top: 2px;
     }
 
     .control-label-row {
@@ -786,11 +1039,42 @@
       color: var(--text-2);
     }
 
+    .round-stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .step-btn {
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface-solid);
+      color: var(--text-2);
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      line-height: 1;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+    }
+
+    .step-btn:hover { border-color: var(--accent-ring); color: var(--accent); }
+    .step-btn:active { transform: scale(0.93); background: var(--accent-dim); }
+    .step-btn:disabled { opacity: 0.35; pointer-events: none; }
+
     .control-val {
       font-family: var(--font-mono);
       font-size: 13px;
       font-weight: 700;
       color: var(--accent);
+      min-width: 38px;
+      text-align: center;
     }
 
     .range-scale {
@@ -807,7 +1091,7 @@
       -webkit-appearance: none;
       appearance: none;
       width: 100%;
-      height: 6px;
+      height: 7px;
       margin: 8px 0;
       border-radius: 99px;
       background: linear-gradient(90deg, var(--accent-bright) 0%, #3b82f6 var(--fill), #e2e8f0 var(--fill), #e2e8f0 100%);
@@ -818,22 +1102,22 @@
     input[type="range"]::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 20px;
-      height: 20px;
+      width: 24px;
+      height: 24px;
       border-radius: 50%;
       background: #ffffff;
       border: 4px solid var(--accent-bright);
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
       cursor: pointer;
     }
 
     input[type="range"]::-moz-range-thumb {
-      width: 12px;
-      height: 12px;
+      width: 16px;
+      height: 16px;
       border-radius: 50%;
       background: #ffffff;
       border: 4px solid var(--accent-bright);
-      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.25);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.25);
       cursor: pointer;
     }
 
@@ -995,10 +1279,39 @@
       display: none !important;
     }
 
-    @media (max-width: 420px) {
-      .brand-sub { display: none; }
-      .brand-title { font-size: 15px; }
-      .algo-chip { display: none; }
+    @media (max-width: 460px) {
+      .algo-chip.hide-when-live { display: none; }
+    }
+
+    @media (max-width: 400px) {
+      .brand-title { font-size: 14px; }
+      .pill { padding: 5px 8px; font-size: 11.5px; }
+      .m-tab { font-size: 11.5px; padding: 7px 4px; gap: 3px; }
+      .btn-sm { padding: 5px 9px; font-size: 12px; }
+    }
+
+    /* Extra-compact control rhythm on shorter mobile screens (placed after base controls for clean cascade) */
+    @media (max-width: 899px) and (max-height: 740px) {
+      .stage-card { padding: 7px 9px; gap: 6px; }
+      .m-tab { padding: 6px 4px; }
+      .mode-card { padding: 6px 8px; }
+      .range-scale { display: none; }
+      input[type="range"] { margin: 5px 0; }
+      .control-group { gap: 4px; padding-top: 0; }
+    }
+
+    @media (max-width: 899px) and (max-height: 680px) {
+      .canvas-tag { top: 6px; font-size: 9.5px; padding: 3px 6px; gap: 4px; border-radius: 6px; }
+      .tag-left { left: 6px; }
+      .tag-right { right: 6px; }
+      .cam-overlay { bottom: 6px; padding: 3px; gap: 2px; }
+      .cam-ctl { font-size: 10.5px; padding: 4px 7px; }
+    }
+
+    @media (max-width: 899px) and (orientation: landscape) and (max-height: 540px) {
+      .mode-card { padding: 6px 8px; }
+      .range-scale { display: none; }
+      input[type="range"] { margin: 5px 0; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1050,9 +1363,13 @@
         <div class="stage-status">
           <div class="live-pill hidden" id="liveBadge">
             <span class="dot"></span>
-            <span>LIVE</span>
+            <span id="liveFps">LIVE</span>
           </div>
           <div class="algo-chip" id="algoChip">AES-128-ECB · R10</div>
+          <button id="btnQuickCam" class="quick-cam-btn" type="button" title="开启或停止实时摄像头加密" aria-label="开启或停止实时摄像头加密">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"></path><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
+            <span class="qcam-label" id="quickCamLabel">实时</span>
+          </button>
         </div>
       </div>
 
@@ -1065,10 +1382,27 @@
           <div class="split-handle" id="splitHandle" style="left: 50%;" aria-hidden="true">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"></path></svg>
           </div>
+          <div class="cam-overlay hidden" id="camOverlayBar" role="toolbar" aria-label="摄像头实时控制">
+            <button id="btnCamFlip" class="cam-ctl" type="button" title="切换前置或后置摄像头">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 1l4 4-4 4"></path><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><path d="M7 23l-4-4 4-4"></path><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+              切换镜头
+            </button>
+            <button id="btnCamFreeze" class="cam-ctl freeze" type="button" title="定格当前实时帧">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3" fill="currentColor"></circle></svg>
+              定格
+            </button>
+            <button id="btnCamStop" class="cam-ctl stop" type="button" title="停止实时摄像头">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"></rect></svg>
+              停止
+            </button>
+          </div>
           <div class="canvas-empty hidden" id="diffEmpty">
             <div class="canvas-empty-card">
               <strong>还没有差分数据</strong>
               点击 <span class="hl">⚡ 翻转 1-bit</span>，即可看到密钥改动 1 位后密文的异或差异图。
+              <div style="margin-top: 10px;">
+                <button id="btnEmptyFlip" class="btn btn-danger btn-sm" type="button">⚡ 立即翻转 1-bit</button>
+              </div>
             </div>
           </div>
         </div>
@@ -1078,8 +1412,25 @@
 
     <!-- Controls (display: contents — children are placed directly on the workspace grid) -->
     <aside class="controls-col">
+      <!-- Mobile-only tab bar (defaults to Cipher so users tune algorithm & rounds while seeing image) -->
+      <nav class="mobile-tabs" role="tablist" aria-label="参数面板切换">
+        <button class="m-tab active" data-tab="cipher" type="button" role="tab" aria-selected="true">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg>
+          <span>算法与轮数</span>
+        </button>
+        <button class="m-tab" data-tab="source" id="tabSource" type="button" role="tab" aria-selected="false">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg>
+          <span>图像与相机</span>
+          <span class="m-tab-dot" aria-hidden="true"></span>
+        </button>
+        <button class="m-tab" data-tab="key" type="button" role="tab" aria-selected="false">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path></svg>
+          <span>密钥与雪崩</span>
+        </button>
+      </nav>
+
       <!-- Image Source -->
-      <div class="panel panel-source card">
+      <div class="panel panel-source card" data-panel="source">
         <div class="panel-title"><span class="panel-index">01</span><span>图像源</span><span class="panel-sub">SOURCE</span></div>
         <div class="source-row">
           <label class="btn" for="fileInput" style="width: 100%;">
@@ -1087,7 +1438,10 @@
             相册 / 拍照
           </label>
           <input id="fileInput" type="file" accept="image/*" class="hidden" />
-          <button id="btnCamera" class="btn" type="button">实时摄像头</button>
+          <button id="btnCamera" class="btn" type="button">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M23 7l-7 5 7 5V7z"></path><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg>
+            <span id="btnCameraText">实时摄像头</span>
+          </button>
         </div>
         <div class="sample-row">
           <button class="sample-btn active" data-sample="penguin" type="button">企鹅</button>
@@ -1098,7 +1452,7 @@
       </div>
 
       <!-- Cipher Mode -->
-      <div class="panel panel-cipher card">
+      <div class="panel panel-cipher card mob-active" data-panel="cipher">
         <div class="panel-title"><span class="panel-index">02</span><span>加密算法</span><span class="panel-sub">CIPHER</span></div>
         <div class="mode-grid">
           <button class="mode-card active" data-mode="ecb" type="button">
@@ -1122,7 +1476,11 @@
         <div class="control-group">
           <div class="control-label-row">
             <span id="roundLabel">加密轮数</span>
-            <span class="control-val" id="valRounds">10 轮</span>
+            <div class="round-stepper">
+              <button id="btnRoundDec" class="step-btn" type="button" aria-label="减少一轮">−</button>
+              <span class="control-val" id="valRounds">10 轮</span>
+              <button id="btnRoundInc" class="step-btn" type="button" aria-label="增加一轮">+</button>
+            </div>
           </div>
           <input id="rangeRounds" type="range" min="1" max="10" step="1" value="10" aria-labelledby="roundLabel" />
           <div class="range-scale"><span>1</span><span id="rangeMaxHint">10 · 标准 AES-128</span></div>
@@ -1130,7 +1488,7 @@
       </div>
 
       <!-- Key & Avalanche -->
-      <div class="panel panel-key card">
+      <div class="panel panel-key card" data-panel="key">
         <div class="panel-title"><span class="panel-index">03</span><span>密钥与雪崩</span><span class="panel-sub">KEY</span></div>
         <input id="keyInput" class="key-input" type="text" maxlength="32" spellcheck="false" autocomplete="off" value="2b7e151628aed2a6abf7158809cf4f3c" aria-label="128位十六进制密钥" />
         <div class="key-meta"><span>128-bit · HEX</span><span id="keyStatus">32 / 32</span></div>
@@ -1167,7 +1525,7 @@
     </aside>
   </main>
 
-  <video id="cameraVideo" class="hidden" playsinline muted autoplay></video>
+  <video id="cameraVideo" class="camera-video-hidden" playsinline webkit-playsinline="true" muted autoplay></video>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <!-- Export Poster Modal -->
@@ -1194,7 +1552,7 @@
         <li><strong>AES-CBC / CTR：</strong>引入链式异或或递增计数器，彻底消除统计规律，信息熵逼近极限 8.000 bits/byte。</li>
         <li><strong>1-bit 雪崩：</strong>仅翻转 128 位密钥中的单个比特，CBC/CTR 模式下约 50% 密文比特随之翻转；切到「1-bit 差分」可观察异或图。</li>
         <li><strong>Arnold 猫映射：</strong>按 <code>(x+y, x+2y) mod N</code> 周期性折叠像素坐标，不改变色彩分布但制造空间混沌。</li>
-        <li><strong>本地运算：</strong>所有图像与摄像头数据均在浏览器本地处理，不上传服务器。双击画布可快速将对比线归中。</li>
+        <li><strong>实时摄像头 & 本地运算：</strong>所有图像与实时摄像头视频流均在浏览器本地逐帧加密（支持前后镜头切换、实时换算法/轮数与画面定格），不上传服务器。双击画布可快速将对比线归中。</li>
       </ul>
     </div>
   </div>
@@ -1231,7 +1589,22 @@
         XT[i] = ((i << 1) ^ ((i & 0x80) ? 0x1b : 0)) & 0xff;
       }
 
-      function expandKey128(keyBytes) {
+      // 32-bit AES T-tables: combine SubBytes + ShiftRows + MixColumns in 4 lookups/column
+      const T0 = new Uint32Array(256);
+      const T1 = new Uint32Array(256);
+      const T2 = new Uint32Array(256);
+      const T3 = new Uint32Array(256);
+      for (let i = 0; i < 256; i++) {
+        const s = SBOX[i];
+        const s2 = XT[s];
+        const s3 = s2 ^ s;
+        T0[i] = ((s2 << 24) | (s << 16) | (s << 8) | s3) >>> 0;
+        T1[i] = ((s3 << 24) | (s2 << 16) | (s << 8) | s) >>> 0;
+        T2[i] = ((s << 24) | (s3 << 16) | (s2 << 8) | s) >>> 0;
+        T3[i] = ((s << 24) | (s << 16) | (s3 << 8) | s2) >>> 0;
+      }
+
+      function expandKey128Words(keyBytes) {
         const rk = new Uint8Array(176);
         rk.set(keyBytes);
         for (let i = 16, r = 0; i < 176; i += 4) {
@@ -1248,87 +1621,24 @@
           rk[i + 2] = rk[i - 14] ^ t2;
           rk[i + 3] = rk[i - 13] ^ t3;
         }
-        return rk;
-      }
-
-      const ST = new Uint8Array(16);
-      function aesEncryptBlock(src, srcOff, dst, dstOff, rk, rounds) {
-        for (let i = 0; i < 16; i++) ST[i] = src[srcOff + i] ^ rk[i];
-
-        for (let round = 1; round <= rounds; round++) {
-          const s0  = SBOX[ST[0]],  s1  = SBOX[ST[5]],  s2  = SBOX[ST[10]], s3  = SBOX[ST[15]];
-          const s4  = SBOX[ST[4]],  s5  = SBOX[ST[9]],  s6  = SBOX[ST[14]], s7  = SBOX[ST[3]];
-          const s8  = SBOX[ST[8]],  s9  = SBOX[ST[13]], s10 = SBOX[ST[2]],  s11 = SBOX[ST[7]];
-          const s12 = SBOX[ST[12]], s13 = SBOX[ST[1]],  s14 = SBOX[ST[6]],  s15 = SBOX[ST[11]];
-
-          const ro = round << 4;
-          if (round < 10) {
-            let t;
-            t = s0 ^ s1 ^ s2 ^ s3;
-            ST[0]  = s0  ^ t ^ XT[s0 ^ s1] ^ rk[ro];
-            ST[1]  = s1  ^ t ^ XT[s1 ^ s2] ^ rk[ro + 1];
-            ST[2]  = s2  ^ t ^ XT[s2 ^ s3] ^ rk[ro + 2];
-            ST[3]  = s3  ^ t ^ XT[s3 ^ s0] ^ rk[ro + 3];
-
-            t = s4 ^ s5 ^ s6 ^ s7;
-            ST[4]  = s4  ^ t ^ XT[s4 ^ s5] ^ rk[ro + 4];
-            ST[5]  = s5  ^ t ^ XT[s5 ^ s6] ^ rk[ro + 5];
-            ST[6]  = s6  ^ t ^ XT[s6 ^ s7] ^ rk[ro + 6];
-            ST[7]  = s7  ^ t ^ XT[s7 ^ s4] ^ rk[ro + 7];
-
-            t = s8 ^ s9 ^ s10 ^ s11;
-            ST[8]  = s8  ^ t ^ XT[s8 ^ s9]   ^ rk[ro + 8];
-            ST[9]  = s9  ^ t ^ XT[s9 ^ s10]  ^ rk[ro + 9];
-            ST[10] = s10 ^ t ^ XT[s10 ^ s11] ^ rk[ro + 10];
-            ST[11] = s11 ^ t ^ XT[s11 ^ s8]  ^ rk[ro + 11];
-
-            t = s12 ^ s13 ^ s14 ^ s15;
-            ST[12] = s12 ^ t ^ XT[s12 ^ s13] ^ rk[ro + 12];
-            ST[13] = s13 ^ t ^ XT[s13 ^ s14] ^ rk[ro + 13];
-            ST[14] = s14 ^ t ^ XT[s14 ^ s15] ^ rk[ro + 14];
-            ST[15] = s15 ^ t ^ XT[s15 ^ s12] ^ rk[ro + 15];
-          } else {
-            ST[0]  = s0  ^ rk[ro];      ST[1]  = s1  ^ rk[ro + 1];
-            ST[2]  = s2  ^ rk[ro + 2];  ST[3]  = s3  ^ rk[ro + 3];
-            ST[4]  = s4  ^ rk[ro + 4];  ST[5]  = s5  ^ rk[ro + 5];
-            ST[6]  = s6  ^ rk[ro + 6];  ST[7]  = s7  ^ rk[ro + 7];
-            ST[8]  = s8  ^ rk[ro + 8];  ST[9]  = s9  ^ rk[ro + 9];
-            ST[10] = s10 ^ rk[ro + 10]; ST[11] = s11 ^ rk[ro + 11];
-            ST[12] = s12 ^ rk[ro + 12]; ST[13] = s13 ^ rk[ro + 13];
-            ST[14] = s14 ^ rk[ro + 14]; ST[15] = s15 ^ rk[ro + 15];
-          }
+        const words = new Uint32Array(44);
+        for (let i = 0; i < 44; i++) {
+          const o = i << 2;
+          words[i] = ((rk[o] << 24) | (rk[o + 1] << 16) | (rk[o + 2] << 8) | rk[o + 3]) >>> 0;
         }
-        for (let i = 0; i < 16; i++) dst[dstOff + i] = ST[i];
+        return words;
       }
 
       // ============================================================
-      // 2. State & Buffers (320x320 -> exact 16-byte AES blocks)
+      // 2. State & Reusable Buffers (320x320 -> exact 16-byte AES blocks)
       // ============================================================
       const SIZE = 320;
       const PIXEL_BYTES = SIZE * SIZE * 4;
-      const IV_CONST = new Uint8Array([
-        0x00,0x11,0x22,0x33,0x44,0x55,0x66,0x77,
-        0x88,0x99,0xaa,0xbb,0xcc,0xdd,0xee,0xff
-      ]);
-
-      const state = {
-        mode: 'ecb',
-        view: 'split',
-        rounds: 10,
-        splitRatio: 0.5,
-        keyHex: '2b7e151628aed2a6abf7158809cf4f3c',
-        sample: 'penguin',
-        cameraActive: false,
-        cameraStream: null,
-        rafId: null,
-        plainData: new Uint8ClampedArray(PIXEL_BYTES),
-        cipherData: new Uint8ClampedArray(PIXEL_BYTES),
-        prevCipherData: null,
-        diffData: new Uint8ClampedArray(PIXEL_BYTES),
-        lastAvalanchePct: null,
-        plainEntropy: 0,
-        cipherEntropy: 0
-      };
+      const RGB_BYTES = SIZE * SIZE * 3;
+      const IV_W0 = 0x00112233;
+      const IV_W1 = 0x44556677;
+      const IV_W2 = 0x8899aabb;
+      const IV_W3 = 0xccddeeff;
 
       const srcCanvas = document.createElement('canvas');
       srcCanvas.width = SIZE;
@@ -1339,11 +1649,43 @@
       cipherCanvas.width = SIZE;
       cipherCanvas.height = SIZE;
       const cipherCtx = cipherCanvas.getContext('2d');
+      const cipherImgData = cipherCtx.createImageData(SIZE, SIZE);
 
       const diffCanvas = document.createElement('canvas');
       diffCanvas.width = SIZE;
       diffCanvas.height = SIZE;
       const diffCtx = diffCanvas.getContext('2d');
+      const diffImgData = diffCtx.createImageData(SIZE, SIZE);
+
+      // Scratch buffers allocated once to prevent per-frame GC stalls during live camera
+      const rgbInBuf = new Uint8Array(RGB_BYTES);
+      const rgbOutBuf = new Uint8Array(RGB_BYTES);
+      const entropyHist = new Uint32Array(256);
+      const keyWordCache = new Map();
+      const ctrStreamCache = new Map();
+
+      const state = {
+        mode: 'ecb',
+        view: 'split',
+        rounds: 10,
+        splitRatio: 0.5,
+        keyHex: '2b7e151628aed2a6abf7158809cf4f3c',
+        prevKeyHex: null,
+        sample: 'penguin',
+        cameraActive: false,
+        cameraStarting: false,
+        cameraFacing: 'user',
+        cameraStream: null,
+        rafId: null,
+        vfcId: null,
+        plainData: new Uint8ClampedArray(PIXEL_BYTES),
+        cipherData: cipherImgData.data,
+        prevCipherData: null,
+        diffData: diffImgData.data,
+        lastAvalanchePct: null,
+        plainEntropy: 0,
+        cipherEntropy: 0
+      };
 
       const mainCanvas = document.getElementById('mainCanvas');
       const mainCtx = mainCanvas.getContext('2d');
@@ -1357,10 +1699,21 @@
       const rangeRounds = document.getElementById('rangeRounds');
       const valRounds = document.getElementById('valRounds');
       const roundLabel = document.getElementById('roundLabel');
+      const btnRoundDec = document.getElementById('btnRoundDec');
+      const btnRoundInc = document.getElementById('btnRoundInc');
       const keyInput = document.getElementById('keyInput');
       const liveBadge = document.getElementById('liveBadge');
+      const liveFps = document.getElementById('liveFps');
       const cameraVideo = document.getElementById('cameraVideo');
       const btnCamera = document.getElementById('btnCamera');
+      const btnCameraText = document.getElementById('btnCameraText');
+      const btnQuickCam = document.getElementById('btnQuickCam');
+      const quickCamLabel = document.getElementById('quickCamLabel');
+      const camOverlayBar = document.getElementById('camOverlayBar');
+      const btnCamFlip = document.getElementById('btnCamFlip');
+      const btnCamFreeze = document.getElementById('btnCamFreeze');
+      const btnCamStop = document.getElementById('btnCamStop');
+      const tabSource = document.getElementById('tabSource');
       const toastEl = document.getElementById('toast');
       const plainFill = document.getElementById('plainFill');
       const avalFill = document.getElementById('avalFill');
@@ -1381,15 +1734,24 @@
 
       function updateModeUI() {
         const isArnold = state.mode === 'arnold';
+        const compact = window.innerWidth < 900;
         roundLabel.textContent = isArnold ? '迭代次数' : '加密轮数';
         valRounds.textContent = `${state.rounds} ${isArnold ? '次' : '轮'}`;
         rangeMaxHint.textContent = isArnold ? '10 次' : '10 · 标准 AES-128';
+        btnRoundDec.disabled = state.rounds <= 1;
+        btnRoundInc.disabled = state.rounds >= 10;
         const pct = ((state.rounds - 1) / 9) * 100;
         rangeRounds.style.setProperty('--fill', `${pct}%`);
-        algoChip.textContent = isArnold
-          ? `ARNOLD · ×${state.rounds}`
-          : `AES-128-${state.mode.toUpperCase()} · R${state.rounds}`;
+        if (isArnold) {
+          algoChip.textContent = `ARNOLD · ×${state.rounds}`;
+        } else {
+          algoChip.textContent = compact
+            ? `${state.mode.toUpperCase()} · R${state.rounds}`
+            : `AES-128-${state.mode.toUpperCase()} · R${state.rounds}`;
+        }
       }
+
+      window.addEventListener('resize', updateModeUI);
 
       function updateKeyUI() {
         const raw = keyInput.value;
@@ -1564,14 +1926,19 @@
 
         state.plainData.set(srcCtx.getImageData(0, 0, SIZE, SIZE).data);
         state.prevCipherData = null;
+        state.prevKeyHex = null;
         processAndRender();
       }
 
       // ============================================================
-      // 4. Crypto Engine & Entropy
+      // 4. Fast Crypto Engine & Entropy
       // ============================================================
+      function normalizeKeyHex(hexStr) {
+        return hexStr.replace(/[^0-9a-fA-F]/g, '').toLowerCase().padEnd(32, '0').slice(0, 32);
+      }
+
       function parseKeyHex(hexStr) {
-        const clean = hexStr.replace(/[^0-9a-fA-F]/g, '').padEnd(32, '0').slice(0, 32);
+        const clean = normalizeKeyHex(hexStr);
         const bytes = new Uint8Array(16);
         for (let i = 0; i < 16; i++) {
           bytes[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
@@ -1579,19 +1946,79 @@
         return bytes;
       }
 
+      function getRoundKeyWords(hexStr) {
+        const norm = normalizeKeyHex(hexStr);
+        let words = keyWordCache.get(norm);
+        if (!words) {
+          words = expandKey128Words(parseKeyHex(norm));
+          if (keyWordCache.size >= 4) keyWordCache.clear();
+          keyWordCache.set(norm, words);
+        }
+        return words;
+      }
+
+      function getCtrKeystream(hexStr, rounds) {
+        const norm = normalizeKeyHex(hexStr);
+        const cacheKey = `${norm}:${rounds}`;
+        let ks = ctrStreamCache.get(cacheKey);
+        if (ks) return ks;
+
+        ks = new Uint8Array(RGB_BYTES);
+        const w = getRoundKeyWords(norm);
+        const full = rounds === 10 ? 9 : rounds;
+        const w0 = w[0], w1 = w[1], w2 = w[2], w3 = w[3];
+        const k0 = IV_W0, k1 = IV_W1, k2 = IV_W2;
+        let k3 = IV_W3;
+
+        for (let off = 0; off < RGB_BYTES; off += 16) {
+          let s0 = (k0 ^ w0) >>> 0;
+          let s1 = (k1 ^ w1) >>> 0;
+          let s2 = (k2 ^ w2) >>> 0;
+          let s3 = (k3 ^ w3) >>> 0;
+          let t0, t1, t2, t3;
+          for (let r = 1; r <= full; r++) {
+            const ro = r << 2;
+            t0 = (T0[s0 >>> 24] ^ T1[(s1 >>> 16) & 255] ^ T2[(s2 >>> 8) & 255] ^ T3[s3 & 255] ^ w[ro]) >>> 0;
+            t1 = (T0[s1 >>> 24] ^ T1[(s2 >>> 16) & 255] ^ T2[(s3 >>> 8) & 255] ^ T3[s0 & 255] ^ w[ro + 1]) >>> 0;
+            t2 = (T0[s2 >>> 24] ^ T1[(s3 >>> 16) & 255] ^ T2[(s0 >>> 8) & 255] ^ T3[s1 & 255] ^ w[ro + 2]) >>> 0;
+            t3 = (T0[s3 >>> 24] ^ T1[(s0 >>> 16) & 255] ^ T2[(s1 >>> 8) & 255] ^ T3[s2 & 255] ^ w[ro + 3]) >>> 0;
+            s0 = t0; s1 = t1; s2 = t2; s3 = t3;
+          }
+          if (rounds === 10) {
+            t0 = (((SBOX[s0 >>> 24] << 24) | (SBOX[(s1 >>> 16) & 255] << 16) | (SBOX[(s2 >>> 8) & 255] << 8) | SBOX[s3 & 255]) ^ w[40]) >>> 0;
+            t1 = (((SBOX[s1 >>> 24] << 24) | (SBOX[(s2 >>> 16) & 255] << 16) | (SBOX[(s3 >>> 8) & 255] << 8) | SBOX[s0 & 255]) ^ w[41]) >>> 0;
+            t2 = (((SBOX[s2 >>> 24] << 24) | (SBOX[(s3 >>> 16) & 255] << 16) | (SBOX[(s0 >>> 8) & 255] << 8) | SBOX[s1 & 255]) ^ w[42]) >>> 0;
+            t3 = (((SBOX[s3 >>> 24] << 24) | (SBOX[(s0 >>> 16) & 255] << 16) | (SBOX[(s1 >>> 8) & 255] << 8) | SBOX[s2 & 255]) ^ w[43]) >>> 0;
+            s0 = t0; s1 = t1; s2 = t2; s3 = t3;
+          }
+          ks[off]      = s0 >>> 24; ks[off + 1]  = (s0 >>> 16) & 255; ks[off + 2]  = (s0 >>> 8) & 255; ks[off + 3]  = s0 & 255;
+          ks[off + 4]  = s1 >>> 24; ks[off + 5]  = (s1 >>> 16) & 255; ks[off + 6]  = (s1 >>> 8) & 255; ks[off + 7]  = s1 & 255;
+          ks[off + 8]  = s2 >>> 24; ks[off + 9]  = (s2 >>> 16) & 255; ks[off + 10] = (s2 >>> 8) & 255; ks[off + 11] = s2 & 255;
+          ks[off + 12] = s3 >>> 24; ks[off + 13] = (s3 >>> 16) & 255; ks[off + 14] = (s3 >>> 8) & 255; ks[off + 15] = s3 & 255;
+          k3 = (k3 + 1) >>> 0;
+        }
+
+        if (ctrStreamCache.size >= 2) {
+          const oldest = ctrStreamCache.keys().next().value;
+          ctrStreamCache.delete(oldest);
+        }
+        ctrStreamCache.set(cacheKey, ks);
+        return ks;
+      }
+
       function computeShannonEntropy(rgbaBytes) {
-        const hist = new Uint32Array(256);
-        let count = 0;
-        for (let i = 0; i < rgbaBytes.length; i += 4) {
-          hist[rgbaBytes[i]]++;
-          hist[rgbaBytes[i + 1]]++;
-          hist[rgbaBytes[i + 2]]++;
-          count += 3;
+        entropyHist.fill(0);
+        const count = SIZE * SIZE * 3;
+        for (let i = 0; i < PIXEL_BYTES; i += 4) {
+          entropyHist[rgbaBytes[i]]++;
+          entropyHist[rgbaBytes[i + 1]]++;
+          entropyHist[rgbaBytes[i + 2]]++;
         }
         let entropy = 0;
         for (let i = 0; i < 256; i++) {
-          if (hist[i] > 0) {
-            const p = hist[i] / count;
+          const c = entropyHist[i];
+          if (c > 0) {
+            const p = c / count;
             entropy -= p * Math.log2(p);
           }
         }
@@ -1603,83 +2030,141 @@
         POPCOUNT[i] = POPCOUNT[i >> 1] + (i & 1);
       }
 
-      function encryptImage() {
-        const plain = state.plainData;
-        const out = state.cipherData;
-        const rounds = state.rounds;
-
-        if (state.mode === 'arnold') {
-          let cur = new Uint8ClampedArray(plain);
-          let nxt = new Uint8ClampedArray(PIXEL_BYTES);
+      function runCipherBuffer(plainRgba, outRgba, mode, rounds, keyHex) {
+        if (mode === 'arnold') {
+          // M^rounds mod SIZE for M = [[1, 1], [1, 2]] — single O(N^2) pass, exact equivalence
+          let a = 1, b = 0, c = 0, d = 1;
           for (let r = 0; r < rounds; r++) {
-            for (let y = 0; y < SIZE; y++) {
-              for (let x = 0; x < SIZE; x++) {
-                const nx = (x + y) % SIZE;
-                const ny = (x + y + y) % SIZE;
-                const si = (y * SIZE + x) << 2;
-                const di = (ny * SIZE + nx) << 2;
-                nxt[di]     = cur[si];
-                nxt[di + 1] = cur[si + 1];
-                nxt[di + 2] = cur[si + 2];
-                nxt[di + 3] = 255;
-              }
-            }
-            const tmp = cur;
-            cur = nxt;
-            nxt = tmp;
+            const na = (a + c) % SIZE;
+            const nb = (b + d) % SIZE;
+            const nc = (a + c + c) % SIZE;
+            const nd = (b + d + d) % SIZE;
+            a = na; b = nb; c = nc; d = nd;
           }
-          out.set(cur);
+          for (let y = 0; y < SIZE; y++) {
+            let nx = (b * y) % SIZE;
+            let ny = (d * y) % SIZE;
+            let si = (y * SIZE) << 2;
+            for (let x = 0; x < SIZE; x++) {
+              const di = (ny * SIZE + nx) << 2;
+              outRgba[di]     = plainRgba[si];
+              outRgba[di + 1] = plainRgba[si + 1];
+              outRgba[di + 2] = plainRgba[si + 2];
+              outRgba[di + 3] = 255;
+              si += 4;
+              nx += a; if (nx >= SIZE) nx -= SIZE;
+              ny += c; if (ny >= SIZE) ny -= SIZE;
+            }
+          }
+          return;
+        }
+
+        if (mode === 'ctr') {
+          const ks = getCtrKeystream(keyHex, rounds);
+          for (let p = 0, q = 0; p < PIXEL_BYTES; p += 4, q += 3) {
+            outRgba[p]     = plainRgba[p]     ^ ks[q];
+            outRgba[p + 1] = plainRgba[p + 1] ^ ks[q + 1];
+            outRgba[p + 2] = plainRgba[p + 2] ^ ks[q + 2];
+            outRgba[p + 3] = 255;
+          }
+          return;
+        }
+
+        for (let p = 0, q = 0; p < PIXEL_BYTES; p += 4, q += 3) {
+          rgbInBuf[q]     = plainRgba[p];
+          rgbInBuf[q + 1] = plainRgba[p + 1];
+          rgbInBuf[q + 2] = plainRgba[p + 2];
+        }
+
+        const w = getRoundKeyWords(keyHex);
+        const full = rounds === 10 ? 9 : rounds;
+        const w0 = w[0], w1 = w[1], w2 = w[2], w3 = w[3];
+
+        if (mode === 'ecb') {
+          for (let off = 0; off < RGB_BYTES; off += 16) {
+            let s0 = (((rgbInBuf[off] << 24) | (rgbInBuf[off + 1] << 16) | (rgbInBuf[off + 2] << 8) | rgbInBuf[off + 3]) ^ w0) >>> 0;
+            let s1 = (((rgbInBuf[off + 4] << 24) | (rgbInBuf[off + 5] << 16) | (rgbInBuf[off + 6] << 8) | rgbInBuf[off + 7]) ^ w1) >>> 0;
+            let s2 = (((rgbInBuf[off + 8] << 24) | (rgbInBuf[off + 9] << 16) | (rgbInBuf[off + 10] << 8) | rgbInBuf[off + 11]) ^ w2) >>> 0;
+            let s3 = (((rgbInBuf[off + 12] << 24) | (rgbInBuf[off + 13] << 16) | (rgbInBuf[off + 14] << 8) | rgbInBuf[off + 15]) ^ w3) >>> 0;
+            let t0, t1, t2, t3;
+            for (let r = 1; r <= full; r++) {
+              const ro = r << 2;
+              t0 = (T0[s0 >>> 24] ^ T1[(s1 >>> 16) & 255] ^ T2[(s2 >>> 8) & 255] ^ T3[s3 & 255] ^ w[ro]) >>> 0;
+              t1 = (T0[s1 >>> 24] ^ T1[(s2 >>> 16) & 255] ^ T2[(s3 >>> 8) & 255] ^ T3[s0 & 255] ^ w[ro + 1]) >>> 0;
+              t2 = (T0[s2 >>> 24] ^ T1[(s3 >>> 16) & 255] ^ T2[(s0 >>> 8) & 255] ^ T3[s1 & 255] ^ w[ro + 2]) >>> 0;
+              t3 = (T0[s3 >>> 24] ^ T1[(s0 >>> 16) & 255] ^ T2[(s1 >>> 8) & 255] ^ T3[s2 & 255] ^ w[ro + 3]) >>> 0;
+              s0 = t0; s1 = t1; s2 = t2; s3 = t3;
+            }
+            if (rounds === 10) {
+              t0 = (((SBOX[s0 >>> 24] << 24) | (SBOX[(s1 >>> 16) & 255] << 16) | (SBOX[(s2 >>> 8) & 255] << 8) | SBOX[s3 & 255]) ^ w[40]) >>> 0;
+              t1 = (((SBOX[s1 >>> 24] << 24) | (SBOX[(s2 >>> 16) & 255] << 16) | (SBOX[(s3 >>> 8) & 255] << 8) | SBOX[s0 & 255]) ^ w[41]) >>> 0;
+              t2 = (((SBOX[s2 >>> 24] << 24) | (SBOX[(s3 >>> 16) & 255] << 16) | (SBOX[(s0 >>> 8) & 255] << 8) | SBOX[s1 & 255]) ^ w[42]) >>> 0;
+              t3 = (((SBOX[s3 >>> 24] << 24) | (SBOX[(s0 >>> 16) & 255] << 16) | (SBOX[(s1 >>> 8) & 255] << 8) | SBOX[s2 & 255]) ^ w[43]) >>> 0;
+              s0 = t0; s1 = t1; s2 = t2; s3 = t3;
+            }
+            rgbOutBuf[off]      = s0 >>> 24; rgbOutBuf[off + 1]  = (s0 >>> 16) & 255; rgbOutBuf[off + 2]  = (s0 >>> 8) & 255; rgbOutBuf[off + 3]  = s0 & 255;
+            rgbOutBuf[off + 4]  = s1 >>> 24; rgbOutBuf[off + 5]  = (s1 >>> 16) & 255; rgbOutBuf[off + 6]  = (s1 >>> 8) & 255; rgbOutBuf[off + 7]  = s1 & 255;
+            rgbOutBuf[off + 8]  = s2 >>> 24; rgbOutBuf[off + 9]  = (s2 >>> 16) & 255; rgbOutBuf[off + 10] = (s2 >>> 8) & 255; rgbOutBuf[off + 11] = s2 & 255;
+            rgbOutBuf[off + 12] = s3 >>> 24; rgbOutBuf[off + 13] = (s3 >>> 16) & 255; rgbOutBuf[off + 14] = (s3 >>> 8) & 255; rgbOutBuf[off + 15] = s3 & 255;
+          }
         } else {
-          const rgbLen = SIZE * SIZE * 3;
-          const rgbIn = new Uint8Array(rgbLen);
-          for (let p = 0, q = 0; p < PIXEL_BYTES; p += 4, q += 3) {
-            rgbIn[q]     = plain[p];
-            rgbIn[q + 1] = plain[p + 1];
-            rgbIn[q + 2] = plain[p + 2];
-          }
-
-          const rgbOut = new Uint8Array(rgbLen);
-          const rk = expandKey128(parseKeyHex(state.keyHex));
-
-          if (state.mode === 'ecb') {
-            for (let off = 0; off < rgbLen; off += 16) {
-              aesEncryptBlock(rgbIn, off, rgbOut, off, rk, rounds);
+          // CBC mode
+          let c0 = IV_W0, c1 = IV_W1, c2 = IV_W2, c3 = IV_W3;
+          for (let off = 0; off < RGB_BYTES; off += 16) {
+            let s0 = (((rgbInBuf[off] << 24) | (rgbInBuf[off + 1] << 16) | (rgbInBuf[off + 2] << 8) | rgbInBuf[off + 3]) ^ c0 ^ w0) >>> 0;
+            let s1 = (((rgbInBuf[off + 4] << 24) | (rgbInBuf[off + 5] << 16) | (rgbInBuf[off + 6] << 8) | rgbInBuf[off + 7]) ^ c1 ^ w1) >>> 0;
+            let s2 = (((rgbInBuf[off + 8] << 24) | (rgbInBuf[off + 9] << 16) | (rgbInBuf[off + 10] << 8) | rgbInBuf[off + 11]) ^ c2 ^ w2) >>> 0;
+            let s3 = (((rgbInBuf[off + 12] << 24) | (rgbInBuf[off + 13] << 16) | (rgbInBuf[off + 14] << 8) | rgbInBuf[off + 15]) ^ c3 ^ w3) >>> 0;
+            let t0, t1, t2, t3;
+            for (let r = 1; r <= full; r++) {
+              const ro = r << 2;
+              t0 = (T0[s0 >>> 24] ^ T1[(s1 >>> 16) & 255] ^ T2[(s2 >>> 8) & 255] ^ T3[s3 & 255] ^ w[ro]) >>> 0;
+              t1 = (T0[s1 >>> 24] ^ T1[(s2 >>> 16) & 255] ^ T2[(s3 >>> 8) & 255] ^ T3[s0 & 255] ^ w[ro + 1]) >>> 0;
+              t2 = (T0[s2 >>> 24] ^ T1[(s3 >>> 16) & 255] ^ T2[(s0 >>> 8) & 255] ^ T3[s1 & 255] ^ w[ro + 2]) >>> 0;
+              t3 = (T0[s3 >>> 24] ^ T1[(s0 >>> 16) & 255] ^ T2[(s1 >>> 8) & 255] ^ T3[s2 & 255] ^ w[ro + 3]) >>> 0;
+              s0 = t0; s1 = t1; s2 = t2; s3 = t3;
             }
-          } else if (state.mode === 'cbc') {
-            const chain = new Uint8Array(16);
-            chain.set(IV_CONST);
-            const blk = new Uint8Array(16);
-            for (let off = 0; off < rgbLen; off += 16) {
-              for (let j = 0; j < 16; j++) blk[j] = rgbIn[off + j] ^ chain[j];
-              aesEncryptBlock(blk, 0, rgbOut, off, rk, rounds);
-              for (let j = 0; j < 16; j++) chain[j] = rgbOut[off + j];
+            if (rounds === 10) {
+              t0 = (((SBOX[s0 >>> 24] << 24) | (SBOX[(s1 >>> 16) & 255] << 16) | (SBOX[(s2 >>> 8) & 255] << 8) | SBOX[s3 & 255]) ^ w[40]) >>> 0;
+              t1 = (((SBOX[s1 >>> 24] << 24) | (SBOX[(s2 >>> 16) & 255] << 16) | (SBOX[(s3 >>> 8) & 255] << 8) | SBOX[s0 & 255]) ^ w[41]) >>> 0;
+              t2 = (((SBOX[s2 >>> 24] << 24) | (SBOX[(s3 >>> 16) & 255] << 16) | (SBOX[(s0 >>> 8) & 255] << 8) | SBOX[s1 & 255]) ^ w[42]) >>> 0;
+              t3 = (((SBOX[s3 >>> 24] << 24) | (SBOX[(s0 >>> 16) & 255] << 16) | (SBOX[(s1 >>> 8) & 255] << 8) | SBOX[s2 & 255]) ^ w[43]) >>> 0;
+              s0 = t0; s1 = t1; s2 = t2; s3 = t3;
             }
-          } else if (state.mode === 'ctr') {
-            const counter = new Uint8Array(16);
-            counter.set(IV_CONST);
-            const ks = new Uint8Array(16);
-            for (let off = 0; off < rgbLen; off += 16) {
-              aesEncryptBlock(counter, 0, ks, 0, rk, rounds);
-              for (let j = 0; j < 16; j++) rgbOut[off + j] = rgbIn[off + j] ^ ks[j];
-              for (let c = 15; c >= 12; c--) {
-                counter[c] = (counter[c] + 1) & 0xff;
-                if (counter[c] !== 0) break;
-              }
-            }
-          }
-
-          for (let p = 0, q = 0; p < PIXEL_BYTES; p += 4, q += 3) {
-            out[p]     = rgbOut[q];
-            out[p + 1] = rgbOut[q + 1];
-            out[p + 2] = rgbOut[q + 2];
-            out[p + 3] = 255;
+            c0 = s0; c1 = s1; c2 = s2; c3 = s3;
+            rgbOutBuf[off]      = s0 >>> 24; rgbOutBuf[off + 1]  = (s0 >>> 16) & 255; rgbOutBuf[off + 2]  = (s0 >>> 8) & 255; rgbOutBuf[off + 3]  = s0 & 255;
+            rgbOutBuf[off + 4]  = s1 >>> 24; rgbOutBuf[off + 5]  = (s1 >>> 16) & 255; rgbOutBuf[off + 6]  = (s1 >>> 8) & 255; rgbOutBuf[off + 7]  = s1 & 255;
+            rgbOutBuf[off + 8]  = s2 >>> 24; rgbOutBuf[off + 9]  = (s2 >>> 16) & 255; rgbOutBuf[off + 10] = (s2 >>> 8) & 255; rgbOutBuf[off + 11] = s2 & 255;
+            rgbOutBuf[off + 12] = s3 >>> 24; rgbOutBuf[off + 13] = (s3 >>> 16) & 255; rgbOutBuf[off + 14] = (s3 >>> 8) & 255; rgbOutBuf[off + 15] = s3 & 255;
           }
         }
 
-        cipherCtx.putImageData(new ImageData(out, SIZE, SIZE), 0, 0);
+        for (let p = 0, q = 0; p < PIXEL_BYTES; p += 4, q += 3) {
+          outRgba[p]     = rgbOutBuf[q];
+          outRgba[p + 1] = rgbOutBuf[q + 1];
+          outRgba[p + 2] = rgbOutBuf[q + 2];
+          outRgba[p + 3] = 255;
+        }
+      }
 
-        state.plainEntropy = computeShannonEntropy(plain);
-        state.cipherEntropy = computeShannonEntropy(out);
+      function encryptImage(opts) {
+        const skipEntropy = Boolean(opts && opts.skipEntropy);
+        const plain = state.plainData;
+        const out = state.cipherData;
+
+        // Live camera 1-bit differential: re-encrypt same live frame with prevKeyHex so XOR diff stays live & exact
+        if (state.cameraActive && state.prevKeyHex && state.mode !== 'arnold') {
+          if (!state.prevCipherData) state.prevCipherData = new Uint8ClampedArray(PIXEL_BYTES);
+          runCipherBuffer(plain, state.prevCipherData, state.mode, state.rounds, state.prevKeyHex);
+        }
+
+        runCipherBuffer(plain, out, state.mode, state.rounds, state.keyHex);
+        cipherCtx.putImageData(cipherImgData, 0, 0);
+
+        if (!skipEntropy) {
+          state.plainEntropy = computeShannonEntropy(plain);
+          state.cipherEntropy = computeShannonEntropy(out);
+        }
 
         // Avalanche is only meaningful right after a 1-bit flip; any other change clears it
         if (!state.prevCipherData) {
@@ -1700,9 +2185,9 @@
             diff[i + 3] = 255;
           }
           state.lastAvalanchePct = (diffBits / totalBits) * 100;
-          diffCtx.putImageData(new ImageData(diff, SIZE, SIZE), 0, 0);
+          diffCtx.putImageData(diffImgData, 0, 0);
         }
-        updateMetrics();
+        if (!skipEntropy || state.prevCipherData) updateMetrics();
       }
 
       function renderStage() {
@@ -1757,8 +2242,8 @@
         }
       }
 
-      function processAndRender() {
-        encryptImage();
+      function processAndRender(opts) {
+        encryptImage(opts);
         renderStage();
       }
 
@@ -1766,6 +2251,11 @@
       // 5. Pixel-Accurate Split Drag & Double-Tap Recenter
       // ============================================================
       let dragging = false;
+      let pointerDownX = 0;
+      let pointerMoved = false;
+      let lastTapTime = 0;
+      let lastTapX = 0;
+
       function updateSplitFromClientX(clientX) {
         if (state.view !== 'split') return;
         const rect = mainCanvas.getBoundingClientRect();
@@ -1776,88 +2266,287 @@
 
       canvasFrame.addEventListener('pointerdown', (e) => {
         if (state.view !== 'split') return;
+        if (e.target.closest('.cam-overlay') || e.target.closest('.canvas-empty')) return;
         dragging = true;
+        pointerDownX = e.clientX;
+        pointerMoved = false;
         canvasFrame.classList.add('dragging');
         canvasFrame.setPointerCapture(e.pointerId);
         updateSplitFromClientX(e.clientX);
       });
       canvasFrame.addEventListener('pointermove', (e) => {
         if (!dragging) return;
+        if (Math.abs(e.clientX - pointerDownX) > 10) pointerMoved = true;
         updateSplitFromClientX(e.clientX);
       });
-      function endDrag() {
+      function endDrag(e) {
+        if (!dragging) return;
         dragging = false;
         canvasFrame.classList.remove('dragging');
+        if (!pointerMoved && e && e.type === 'pointerup' && state.view === 'split') {
+          const now = performance.now();
+          if (now - lastTapTime < 300 && Math.abs(e.clientX - lastTapX) < 28) {
+            state.splitRatio = 0.5;
+            renderStage();
+            lastTapTime = 0;
+          } else {
+            lastTapTime = now;
+            lastTapX = e.clientX;
+          }
+        }
       }
       canvasFrame.addEventListener('pointerup', endDrag);
       canvasFrame.addEventListener('pointercancel', endDrag);
-      canvasFrame.addEventListener('dblclick', () => {
+      canvasFrame.addEventListener('dblclick', (e) => {
         if (state.view !== 'split') return;
+        if (e.target.closest('.cam-overlay') || e.target.closest('.canvas-empty')) return;
         state.splitRatio = 0.5;
         renderStage();
       });
 
+      // Prevent camera overlay taps from dragging split line
+      camOverlayBar.addEventListener('pointerdown', (e) => e.stopPropagation());
+
       // ============================================================
-      // 6. Camera & Upload
+      // 6. Real-Time Camera Encryption & Upload
       // ============================================================
-      function stopCamera() {
-        if (state.rafId) {
+      let lastCamTick = 0;
+      let lastEntropyTick = 0;
+      let lastFrameCost = 10;
+      let fpsFrames = 0;
+      let fpsWindowStart = 0;
+
+      function cancelCameraLoop() {
+        if (state.vfcId !== null && typeof cameraVideo.cancelVideoFrameCallback === 'function') {
+          cameraVideo.cancelVideoFrameCallback(state.vfcId);
+          state.vfcId = null;
+        }
+        if (state.rafId !== null) {
           cancelAnimationFrame(state.rafId);
           state.rafId = null;
         }
+      }
+
+      function setCameraUI(active) {
+        btnCameraText.textContent = active ? '停止摄像头' : '实时摄像头';
+        btnCamera.classList.toggle('btn-danger', active);
+        btnQuickCam.classList.toggle('is-live', active);
+        quickCamLabel.textContent = active ? '停止' : '实时';
+        tabSource.classList.toggle('has-live', active);
+        liveBadge.classList.toggle('hidden', !active);
+        algoChip.classList.toggle('hide-when-live', active);
+        camOverlayBar.classList.toggle('hidden', !active);
+        if (!active) liveFps.textContent = 'LIVE';
+      }
+
+      function stopCamera(opts) {
+        const wasActive = state.cameraActive;
+        cancelCameraLoop();
         if (state.cameraStream) {
           state.cameraStream.getTracks().forEach((t) => t.stop());
           state.cameraStream = null;
         }
+        cameraVideo.pause();
+        cameraVideo.srcObject = null;
         state.cameraActive = false;
-        btnCamera.textContent = '实时摄像头';
-        btnCamera.classList.remove('btn-danger');
-        liveBadge.classList.add('hidden');
-      }
+        state.cameraStarting = false;
+        setCameraUI(false);
 
-      let lastCamTick = 0;
-      function cameraLoop(ts) {
-        if (!state.cameraActive) return;
-        if (ts - lastCamTick > 66 && cameraVideo.readyState >= 2) {
-          lastCamTick = ts;
-          const vw = cameraVideo.videoWidth;
-          const vh = cameraVideo.videoHeight;
-          const side = Math.min(vw, vh);
-          const sx = (vw - side) / 2;
-          const sy = (vh - side) / 2;
-          srcCtx.drawImage(cameraVideo, sx, sy, side, side, 0, 0, SIZE, SIZE);
-          state.plainData.set(srcCtx.getImageData(0, 0, SIZE, SIZE).data);
-          processAndRender();
+        if (wasActive && opts && opts.freeze) {
+          // Recompute full exact entropy on the frozen frame
+          processAndRender({ skipEntropy: false });
+          showToast('已定格当前实时画面，可继续调参或导出海报');
         }
-        state.rafId = requestAnimationFrame(cameraLoop);
       }
 
-      btnCamera.addEventListener('click', async () => {
+      function captureAndEncryptCameraFrame(ts) {
+        if (!state.cameraActive || document.hidden) return;
+        if (cameraVideo.readyState < 2 || cameraVideo.videoWidth === 0 || cameraVideo.videoHeight === 0) return;
+
+        // Adaptive cadence: ~33fps target on fast devices, auto-throttled on slower phones to keep UI responsive
+        const minInterval = Math.max(28, Math.min(110, lastFrameCost * 1.35));
+        if (ts - lastCamTick < minInterval) return;
+        lastCamTick = ts;
+
+        const t0 = performance.now();
+        const vw = cameraVideo.videoWidth;
+        const vh = cameraVideo.videoHeight;
+        const side = Math.min(vw, vh);
+        const sx = (vw - side) * 0.5;
+        const sy = (vh - side) * 0.5;
+
+        srcCtx.save();
+        if (state.cameraFacing === 'user') {
+          // Selfie mirror so head movement feels natural
+          srcCtx.translate(SIZE, 0);
+          srcCtx.scale(-1, 1);
+        }
+        srcCtx.drawImage(cameraVideo, sx, sy, side, side, 0, 0, SIZE, SIZE);
+        srcCtx.restore();
+
+        state.plainData.set(srcCtx.getImageData(0, 0, SIZE, SIZE).data);
+        const needEntropy = (ts - lastEntropyTick) >= 180;
+        if (needEntropy) lastEntropyTick = ts;
+        processAndRender({ skipEntropy: !needEntropy });
+
+        lastFrameCost = performance.now() - t0;
+        fpsFrames++;
+        if (ts - fpsWindowStart >= 500) {
+          const fps = Math.round((fpsFrames * 1000) / Math.max(1, ts - fpsWindowStart));
+          liveFps.textContent = `LIVE · ${fps}fps`;
+          fpsFrames = 0;
+          fpsWindowStart = ts;
+        }
+      }
+
+      function scheduleNextCameraFrame() {
+        if (!state.cameraActive || document.hidden) return;
+        if (typeof cameraVideo.requestVideoFrameCallback === 'function') {
+          state.vfcId = cameraVideo.requestVideoFrameCallback((now) => {
+            state.vfcId = null;
+            captureAndEncryptCameraFrame(now);
+            scheduleNextCameraFrame();
+          });
+        } else {
+          state.rafId = requestAnimationFrame((now) => {
+            state.rafId = null;
+            captureAndEncryptCameraFrame(now);
+            scheduleNextCameraFrame();
+          });
+        }
+      }
+
+      async function requestCameraStream(facing) {
+        const candidates = [
+          { video: { facingMode: { ideal: facing }, width: { ideal: 480 }, height: { ideal: 480 } }, audio: false },
+          { video: { facingMode: facing }, audio: false },
+          { video: true, audio: false }
+        ];
+        let lastErr = null;
+        for (const constraints of candidates) {
+          try {
+            return await navigator.mediaDevices.getUserMedia(constraints);
+          } catch (err) {
+            lastErr = err;
+            if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError' || err.name === 'NotReadableError')) {
+              throw err;
+            }
+          }
+        }
+        throw lastErr || new Error('Camera unavailable');
+      }
+
+      async function startCamera(facing) {
+        if (state.cameraStarting) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast(window.isSecureContext
+            ? '当前浏览器不支持摄像头，请使用「相册 / 拍照」'
+            : '调用摄像头需要 HTTPS 或 localhost 安全环境');
+          return;
+        }
+        state.cameraStarting = true;
+        const targetFacing = facing || state.cameraFacing || 'user';
+        // Release any previous stream before switching lenses
+        if (state.cameraStream) {
+          cancelCameraLoop();
+          state.cameraStream.getTracks().forEach((t) => t.stop());
+          state.cameraStream = null;
+        }
+
+        try {
+          const stream = await requestCameraStream(targetFacing);
+          state.cameraStream = stream;
+          state.cameraFacing = targetFacing;
+          const track = stream.getVideoTracks()[0];
+          if (track && typeof track.getSettings === 'function') {
+            const actualFacing = track.getSettings().facingMode;
+            if (actualFacing === 'user' || actualFacing === 'environment') {
+              state.cameraFacing = actualFacing;
+            }
+          }
+
+          cameraVideo.srcObject = stream;
+          await new Promise((resolve) => {
+            if (cameraVideo.readyState >= 1 && cameraVideo.videoWidth > 0) {
+              resolve();
+              return;
+            }
+            const onReady = () => {
+              cameraVideo.removeEventListener('loadedmetadata', onReady);
+              resolve();
+            };
+            cameraVideo.addEventListener('loadedmetadata', onReady, { once: true });
+            setTimeout(resolve, 1500);
+          });
+          await cameraVideo.play();
+
+          state.cameraActive = true;
+          state.cameraStarting = false;
+          state.prevCipherData = null;
+          state.prevKeyHex = null;
+          lastCamTick = 0;
+          lastEntropyTick = 0;
+          fpsFrames = 0;
+          fpsWindowStart = performance.now();
+
+          // Ensure user immediately sees live encrypted video rather than an empty diff placeholder
+          if (state.view === 'diff') {
+            state.view = 'split';
+            document.querySelectorAll('.pill').forEach((p) => p.classList.toggle('active', p.dataset.view === 'split'));
+          }
+
+          setCameraUI(true);
+          document.querySelectorAll('.sample-btn').forEach((b) => b.classList.remove('active'));
+          captureAndEncryptCameraFrame(performance.now());
+          scheduleNextCameraFrame();
+        } catch (err) {
+          state.cameraStarting = false;
+          stopCamera();
+          const name = err && err.name;
+          if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+            showToast('未获得摄像头权限，请在浏览器地址栏允许访问');
+          } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+            showToast('未检测到可用摄像头，可直接选相册图片');
+          } else if (name === 'NotReadableError') {
+            showToast('摄像头正被其他应用占用');
+          } else {
+            showToast('摄像头启动失败，可直接选相册图片');
+          }
+        }
+      }
+
+      function toggleCamera() {
         if (state.cameraActive) {
           stopCamera();
-          return;
+        } else {
+          startCamera(state.cameraFacing);
         }
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showToast('当前环境不支持摄像头，请使用「相册 / 拍照」');
-          return;
+      }
+
+      btnCamera.addEventListener('click', toggleCamera);
+      btnQuickCam.addEventListener('click', toggleCamera);
+      btnCamStop.addEventListener('click', () => stopCamera());
+      btnCamFreeze.addEventListener('click', () => stopCamera({ freeze: true }));
+      btnCamFlip.addEventListener('click', () => {
+        if (!state.cameraActive || state.cameraStarting) return;
+        const nextFacing = state.cameraFacing === 'user' ? 'environment' : 'user';
+        startCamera(nextFacing);
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (!state.cameraActive) return;
+        if (document.hidden) {
+          cancelCameraLoop();
+        } else {
+          lastCamTick = 0;
+          fpsFrames = 0;
+          fpsWindowStart = performance.now();
+          scheduleNextCameraFrame();
         }
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: 'user', width: { ideal: 480 }, height: { ideal: 480 } },
-            audio: false
-          });
-          state.cameraStream = stream;
-          cameraVideo.srcObject = stream;
-          await cameraVideo.play();
-          state.cameraActive = true;
-          btnCamera.textContent = '停止摄像头';
-          btnCamera.classList.add('btn-danger');
-          liveBadge.classList.remove('hidden');
-          document.querySelectorAll('.sample-btn').forEach((b) => b.classList.remove('active'));
-          state.rafId = requestAnimationFrame(cameraLoop);
-        } catch (err) {
-          showToast('未获摄像头权限，可直接选相册图片');
-        }
+      });
+
+      window.addEventListener('pagehide', () => {
+        if (state.cameraActive) stopCamera();
       });
 
       document.getElementById('fileInput').addEventListener('change', (e) => {
@@ -1870,10 +2559,12 @@
           const side = Math.min(img.width, img.height);
           const sx = (img.width - side) / 2;
           const sy = (img.height - side) / 2;
-          srcCtx.clearRect(0, 0, SIZE, SIZE);
+          srcCtx.fillStyle = '#ffffff';
+          srcCtx.fillRect(0, 0, SIZE, SIZE);
           srcCtx.drawImage(img, sx, sy, side, side, 0, 0, SIZE, SIZE);
           state.plainData.set(srcCtx.getImageData(0, 0, SIZE, SIZE).data);
           state.prevCipherData = null;
+          state.prevKeyHex = null;
           document.querySelectorAll('.sample-btn').forEach((b) => b.classList.remove('active'));
           URL.revokeObjectURL(url);
           processAndRender();
@@ -1889,6 +2580,21 @@
       // ============================================================
       // 7. Control Bindings
       // ============================================================
+      // Mobile control deck tabs
+      document.querySelectorAll('.m-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          const target = tab.dataset.tab;
+          document.querySelectorAll('.m-tab').forEach((t) => {
+            const on = t === tab;
+            t.classList.toggle('active', on);
+            t.setAttribute('aria-selected', on ? 'true' : 'false');
+          });
+          document.querySelectorAll('.panel[data-panel]').forEach((p) => {
+            p.classList.toggle('mob-active', p.dataset.panel === target);
+          });
+        });
+      });
+
       document.querySelectorAll('.sample-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
           stopCamera();
@@ -1905,6 +2611,7 @@
           card.classList.add('active');
           state.mode = card.dataset.mode;
           state.prevCipherData = null;
+          state.prevKeyHex = null;
           updateModeUI();
           processAndRender();
         });
@@ -1919,17 +2626,28 @@
         });
       });
 
-      rangeRounds.addEventListener('input', () => {
-        state.rounds = parseInt(rangeRounds.value, 10);
+      function setRounds(val) {
+        const next = Math.max(1, Math.min(10, val));
+        if (next === state.rounds) return;
+        state.rounds = next;
+        rangeRounds.value = String(next);
         updateModeUI();
         state.prevCipherData = null;
+        state.prevKeyHex = null;
         processAndRender();
+      }
+
+      rangeRounds.addEventListener('input', () => {
+        setRounds(parseInt(rangeRounds.value, 10));
       });
+      btnRoundDec.addEventListener('click', () => setRounds(state.rounds - 1));
+      btnRoundInc.addEventListener('click', () => setRounds(state.rounds + 1));
 
       keyInput.addEventListener('input', () => {
         state.keyHex = keyInput.value;
         updateKeyUI();
         state.prevCipherData = null;
+        state.prevKeyHex = null;
         processAndRender();
       });
 
@@ -1944,14 +2662,16 @@
         keyInput.value = state.keyHex;
         updateKeyUI();
         state.prevCipherData = null;
+        state.prevKeyHex = null;
         processAndRender();
       });
 
-      document.getElementById('btnFlipBit').addEventListener('click', () => {
+      function triggerFlipOneBit() {
         if (state.mode === 'arnold') {
           showToast('Arnold 模式无密钥，请先切换 AES 模式');
           return;
         }
+        state.prevKeyHex = state.keyHex;
         state.prevCipherData = new Uint8ClampedArray(state.cipherData);
         const bytes = parseKeyHex(state.keyHex);
         const byteIdx = Math.floor(Math.random() * 16);
@@ -1962,7 +2682,10 @@
         updateKeyUI();
         processAndRender();
         showToast(`翻转 1-bit → 密文变化 ${state.lastAvalanchePct.toFixed(2)}%`);
-      });
+      }
+
+      document.getElementById('btnFlipBit').addEventListener('click', triggerFlipOneBit);
+      document.getElementById('btnEmptyFlip').addEventListener('click', triggerFlipOneBit);
 
       // ============================================================
       // 8. Export Poster (1080x1394, light theme)
@@ -2367,6 +3090,11 @@
       }
 
       document.getElementById('btnExport').addEventListener('click', () => {
+        if (state.cameraActive) {
+          state.plainEntropy = computeShannonEntropy(state.plainData);
+          state.cipherEntropy = computeShannonEntropy(state.cipherData);
+          updateMetrics();
+        }
         const pCanvas = renderPoster();
         latestPosterDataUrl = pCanvas.toDataURL('image/png');
         posterImg.src = latestPosterDataUrl;
