@@ -735,6 +735,7 @@
 
     .cam-ctl:hover { background: rgba(255, 255, 255, 0.14); }
     .cam-ctl:active { transform: scale(0.96); }
+    .cam-ctl:disabled { opacity: 0.45; pointer-events: none; }
     .cam-ctl.freeze { color: #67e8f9; }
     .cam-ctl.stop { color: #fda4af; }
 
@@ -1383,9 +1384,9 @@
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"></path></svg>
           </div>
           <div class="cam-overlay hidden" id="camOverlayBar" role="toolbar" aria-label="摄像头实时控制">
-            <button id="btnCamFlip" class="cam-ctl" type="button" title="切换前置或后置摄像头">
+            <button id="btnCamFlip" class="cam-ctl" type="button" title="翻转前置或后置主摄">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 1l4 4-4 4"></path><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><path d="M7 23l-4-4 4-4"></path><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
-              切换镜头
+              翻转镜头
             </button>
             <button id="btnCamFreeze" class="cam-ctl freeze" type="button" title="定格当前实时帧">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><circle cx="12" cy="12" r="3" fill="currentColor"></circle></svg>
@@ -1674,7 +1675,8 @@
         sample: 'penguin',
         cameraActive: false,
         cameraStarting: false,
-        cameraFacing: 'user',
+        cameraFacing: 'environment',
+        cameraDeviceId: null,
         cameraStream: null,
         rafId: null,
         vfcId: null,
@@ -2350,6 +2352,8 @@
         cameraVideo.srcObject = null;
         state.cameraActive = false;
         state.cameraStarting = false;
+        state.cameraDeviceId = null;
+        btnCamFlip.disabled = false;
         setCameraUI(false);
 
         if (wasActive && opts && opts.freeze) {
@@ -2416,19 +2420,121 @@
         }
       }
 
-      async function requestCameraStream(facing) {
-        const candidates = [
-          { video: { facingMode: { ideal: facing }, width: { ideal: 480 }, height: { ideal: 480 } }, audio: false },
-          { video: { facingMode: facing }, audio: false },
-          { video: true, audio: false }
-        ];
+      function waitMs(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+      }
+
+      function inferFacingFromTrack(track, fallbackFacing) {
+        if (track) {
+          if (typeof track.getSettings === 'function') {
+            const fm = track.getSettings().facingMode;
+            if (fm === 'user' || fm === 'environment') return fm;
+          }
+          const label = (track.label || '').toLowerCase();
+          if (/front|user|selfie|facetime|前置/.test(label)) return 'user';
+          if (/back|rear|environment|后置/.test(label)) return 'environment';
+        }
+        return fallbackFacing;
+      }
+
+      async function getVideoInputDevices() {
+        if (!navigator.mediaDevices || typeof navigator.mediaDevices.enumerateDevices !== 'function') {
+          return [];
+        }
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          return devices.filter((d) => d.kind === 'videoinput' && d.deviceId);
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function pickTargetCameraDevice(devices, targetFacing, excludeDeviceId) {
+        const others = devices.filter((d) => d.deviceId && d.deviceId !== excludeDeviceId);
+        if (!others.length) return null;
+
+        const isFront = (l) => /front|user|selfie|facetime|前置/i.test(l);
+        const isBack = (l) => /back|rear|environment|后置/i.test(l);
+        const isAuxRear = (l) => /ultra\s*wide|telephoto|tele\b|macro|depth|tof|\bir\b|0\.5x|超广角|长焦|微距|景深/i.test(l);
+
+        if (targetFacing === 'environment') {
+          const backs = others.filter((d) => isBack(d.label || ''));
+          if (backs.length) {
+            // Prefer Android primary sensor (camera2 0) or non-auxiliary main rear lens
+            const primary = backs.find((d) => /camera2\s*0\b/i.test(d.label || '') && !isAuxRear(d.label || ''))
+              || backs.find((d) => !isAuxRear(d.label || ''))
+              || backs[0];
+            return primary.deviceId;
+          }
+          const labeledNonFront = others.find((d) => d.label && !isFront(d.label));
+          if (labeledNonFront) return labeledNonFront.deviceId;
+        } else {
+          const fronts = others.filter((d) => isFront(d.label || ''));
+          if (fronts.length) return fronts[0].deviceId;
+          const labeledNonBack = others.find((d) => d.label && !isBack(d.label));
+          if (labeledNonBack) return labeledNonBack.deviceId;
+        }
+
+        // Labels masked or unavailable: cycle cleanly to the next camera in enumeration order
+        const curIdx = devices.findIndex((d) => d.deviceId === excludeDeviceId);
+        if (curIdx >= 0) {
+          return devices[(curIdx + 1) % devices.length].deviceId;
+        }
+        return others[0].deviceId;
+      }
+
+      async function tryGetUserMediaWithRetry(constraints) {
+        try {
+          return await navigator.mediaDevices.getUserMedia(constraints);
+        } catch (err) {
+          // Mobile Camera2 / AVFoundation sometimes needs a brief moment after releasing the previous lens
+          if (err && (err.name === 'NotReadableError' || err.name === 'AbortError' || err.name === 'TrackStartError')) {
+            await waitMs(220);
+            return await navigator.mediaDevices.getUserMedia(constraints);
+          }
+          throw err;
+        }
+      }
+
+      async function requestCameraStream(facing, opts) {
+        const isFlip = Boolean(opts && opts.isFlip);
+        const prevDeviceId = (opts && opts.prevDeviceId) || null;
+        const targetDeviceId = (opts && opts.targetDeviceId) || null;
+
+        const candidates = [];
+        // 1. Strict facingMode first so mobile browsers actually switch lenses (never silently keep same lens)
+        candidates.push({ video: { facingMode: { exact: facing }, width: { ideal: 640 }, height: { ideal: 640 } }, audio: false });
+        candidates.push({ video: { facingMode: { exact: facing } }, audio: false });
+        // 2. Explicit deviceId fallback (critical on Android WebViews / multi-lens phones where facingMode is ignored)
+        if (targetDeviceId) {
+          candidates.push({ video: { deviceId: { exact: targetDeviceId }, width: { ideal: 640 }, height: { ideal: 640 } }, audio: false });
+          candidates.push({ video: { deviceId: { exact: targetDeviceId } }, audio: false });
+        }
+        // 3. String facingMode shorthand for older WebViews that do not parse { exact: ... }
+        candidates.push({ video: { facingMode: facing, width: { ideal: 640 }, height: { ideal: 640 } }, audio: false });
+        candidates.push({ video: { facingMode: facing }, audio: false });
+        // 4. Universal fallback for initial open (e.g., desktop with only a single front webcam)
+        if (!isFlip) {
+          candidates.push({ video: true, audio: false });
+        }
+
         let lastErr = null;
         for (const constraints of candidates) {
           try {
-            return await navigator.mediaDevices.getUserMedia(constraints);
+            const stream = await tryGetUserMediaWithRetry(constraints);
+            const track = stream.getVideoTracks()[0];
+            const gotDeviceId = track && typeof track.getSettings === 'function' ? track.getSettings().deviceId : null;
+
+            // If flipping and the browser ignored facingMode and returned the exact same camera, try explicit deviceId
+            if (isFlip && prevDeviceId && gotDeviceId && gotDeviceId === prevDeviceId && targetDeviceId && !(constraints.video && constraints.video.deviceId)) {
+              stream.getTracks().forEach((t) => t.stop());
+              await waitMs(80);
+              continue;
+            }
+            return stream;
           } catch (err) {
             lastErr = err;
-            if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError' || err.name === 'NotReadableError')) {
+            if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) {
               throw err;
             }
           }
@@ -2436,7 +2542,29 @@
         throw lastErr || new Error('Camera unavailable');
       }
 
-      async function startCamera(facing) {
+      async function attachAndPlayStream(stream) {
+        cameraVideo.srcObject = stream;
+        await new Promise((resolve) => {
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            cameraVideo.removeEventListener('loadedmetadata', onMeta);
+            cameraVideo.removeEventListener('loadeddata', onMeta);
+            resolve();
+          };
+          const onMeta = () => {
+            if (cameraVideo.videoWidth > 0 && cameraVideo.videoHeight > 0) finish();
+          };
+          cameraVideo.addEventListener('loadedmetadata', onMeta);
+          cameraVideo.addEventListener('loadeddata', onMeta);
+          if (cameraVideo.readyState >= 1 && cameraVideo.videoWidth > 0) finish();
+          setTimeout(finish, 1800);
+        });
+        await cameraVideo.play();
+      }
+
+      async function startCamera(facing, opts) {
         if (state.cameraStarting) return;
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           showToast(window.isSecureContext
@@ -2444,44 +2572,45 @@
             : '调用摄像头需要 HTTPS 或 localhost 安全环境');
           return;
         }
+
+        const isFlip = Boolean(opts && opts.isFlip);
+        const prevFacing = state.cameraFacing;
+        const prevDeviceId = state.cameraDeviceId;
+        const targetFacing = facing || state.cameraFacing || 'environment';
+
         state.cameraStarting = true;
-        const targetFacing = facing || state.cameraFacing || 'user';
-        // Release any previous stream before switching lenses
-        if (state.cameraStream) {
+        btnCamFlip.disabled = true;
+
+        // Enumerate cameras BEFORE releasing the current stream (labels are populated while permission is active)
+        let targetDeviceId = null;
+        if (isFlip) {
+          const devices = await getVideoInputDevices();
+          targetDeviceId = pickTargetCameraDevice(devices, targetFacing, prevDeviceId);
+        }
+
+        // Cleanly detach and release previous camera stream so mobile HAL frees the hardware
+        const hadStream = Boolean(state.cameraStream);
+        if (hadStream) {
           cancelCameraLoop();
           state.cameraStream.getTracks().forEach((t) => t.stop());
           state.cameraStream = null;
+          cameraVideo.pause();
+          cameraVideo.srcObject = null;
+          await waitMs(80);
         }
 
         try {
-          const stream = await requestCameraStream(targetFacing);
+          const stream = await requestCameraStream(targetFacing, { isFlip, prevDeviceId, targetDeviceId });
           state.cameraStream = stream;
-          state.cameraFacing = targetFacing;
           const track = stream.getVideoTracks()[0];
-          if (track && typeof track.getSettings === 'function') {
-            const actualFacing = track.getSettings().facingMode;
-            if (actualFacing === 'user' || actualFacing === 'environment') {
-              state.cameraFacing = actualFacing;
-            }
-          }
+          state.cameraDeviceId = (track && typeof track.getSettings === 'function' && track.getSettings().deviceId) || null;
+          state.cameraFacing = inferFacingFromTrack(track, targetFacing);
 
-          cameraVideo.srcObject = stream;
-          await new Promise((resolve) => {
-            if (cameraVideo.readyState >= 1 && cameraVideo.videoWidth > 0) {
-              resolve();
-              return;
-            }
-            const onReady = () => {
-              cameraVideo.removeEventListener('loadedmetadata', onReady);
-              resolve();
-            };
-            cameraVideo.addEventListener('loadedmetadata', onReady, { once: true });
-            setTimeout(resolve, 1500);
-          });
-          await cameraVideo.play();
+          await attachAndPlayStream(stream);
 
           state.cameraActive = true;
           state.cameraStarting = false;
+          btnCamFlip.disabled = false;
           state.prevCipherData = null;
           state.prevKeyHex = null;
           lastCamTick = 0;
@@ -2499,8 +2628,38 @@
           document.querySelectorAll('.sample-btn').forEach((b) => b.classList.remove('active'));
           captureAndEncryptCameraFrame(performance.now());
           scheduleNextCameraFrame();
+
+          if (isFlip) {
+            if (prevDeviceId && state.cameraDeviceId && prevDeviceId === state.cameraDeviceId) {
+              showToast('当前设备仅检测到一个可用摄像头');
+            } else {
+              showToast(state.cameraFacing === 'environment' ? '已切换至后置主摄' : '已切换至前置镜头');
+            }
+          }
         } catch (err) {
+          // If flipping failed (e.g. single-camera laptop), seamlessly restore the previous camera instead of dying
+          if (isFlip && hadStream) {
+            try {
+              const fallbackStream = await requestCameraStream(prevFacing, { isFlip: false });
+              state.cameraStream = fallbackStream;
+              const track = fallbackStream.getVideoTracks()[0];
+              state.cameraDeviceId = (track && typeof track.getSettings === 'function' && track.getSettings().deviceId) || null;
+              state.cameraFacing = inferFacingFromTrack(track, prevFacing);
+              await attachAndPlayStream(fallbackStream);
+              state.cameraActive = true;
+              state.cameraStarting = false;
+              btnCamFlip.disabled = false;
+              setCameraUI(true);
+              scheduleNextCameraFrame();
+              showToast('当前设备仅检测到一个可用摄像头');
+              return;
+            } catch (restoreErr) {
+              // Fall through to full cleanup below
+            }
+          }
+
           state.cameraStarting = false;
+          btnCamFlip.disabled = false;
           stopCamera();
           const name = err && err.name;
           if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
@@ -2519,7 +2678,8 @@
         if (state.cameraActive) {
           stopCamera();
         } else {
-          startCamera(state.cameraFacing);
+          // Always default to main rear camera ('environment') when opening fresh
+          startCamera('environment', { isFlip: false });
         }
       }
 
@@ -2527,10 +2687,11 @@
       btnQuickCam.addEventListener('click', toggleCamera);
       btnCamStop.addEventListener('click', () => stopCamera());
       btnCamFreeze.addEventListener('click', () => stopCamera({ freeze: true }));
-      btnCamFlip.addEventListener('click', () => {
+      btnCamFlip.addEventListener('click', (e) => {
+        e.stopPropagation();
         if (!state.cameraActive || state.cameraStarting) return;
-        const nextFacing = state.cameraFacing === 'user' ? 'environment' : 'user';
-        startCamera(nextFacing);
+        const nextFacing = state.cameraFacing === 'environment' ? 'user' : 'environment';
+        startCamera(nextFacing, { isFlip: true });
       });
 
       document.addEventListener('visibilitychange', () => {
