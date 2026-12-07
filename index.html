@@ -1445,10 +1445,10 @@
           </button>
         </div>
         <div class="sample-row">
-          <button class="sample-btn active" data-sample="penguin" type="button">企鹅</button>
+          <button class="sample-btn active" data-sample="uestc" type="button">校徽</button>
+          <button class="sample-btn" data-sample="penguin" type="button">企鹅</button>
           <button class="sample-btn" data-sample="portrait" type="button">几何</button>
           <button class="sample-btn" data-sample="cyber" type="button">城市</button>
-          <button class="sample-btn" data-sample="uestc" type="button">校徽</button>
         </div>
       </div>
 
@@ -1549,11 +1549,11 @@
         <button id="btnCloseInfo" class="btn btn-sm" type="button">关闭</button>
       </div>
       <ul class="info-list">
-        <li><strong>AES-ECB：</strong>每个 16 字节像素块独立加密，相同色块输出相同密文，因此原图轮廓仍可见。</li>
-        <li><strong>AES-CBC / CTR：</strong>引入链式异或或递增计数器，彻底消除统计规律，信息熵逼近极限 8.000 bits/byte。</li>
+        <li><strong>AES-ECB：</strong>每个 16 字节像素块独立加密，相同色块输出相同密文，纯色图（如校徽、企鹅）及实拍过曝/暗部区域仍会泄露轮廓；实拍画面因传感器随机噪点使相邻块罕有完全一致，肉眼较难直接看出但仍存在结构泄露风险。</li>
+        <li><strong>AES-CBC / CTR：</strong>引入链式异或或递增计数器，彻底消除统计规律，信息熵逼近极限 8.000 bits/byte；实时摄像头模式下每帧自动递增独立 Nonce/IV，防止密钥流复用泄露动态轮廓。</li>
         <li><strong>1-bit 雪崩：</strong>仅翻转 128 位密钥中的单个比特，CBC/CTR 模式下约 50% 密文比特随之翻转；切到「1-bit 差分」可观察异或图。</li>
         <li><strong>Arnold 猫映射：</strong>按 <code>(x+y, x+2y) mod N</code> 周期性折叠像素坐标，不改变色彩分布但制造空间混沌。</li>
-        <li><strong>实时摄像头 & 本地运算：</strong>所有图像与实时摄像头视频流均在浏览器本地逐帧加密（支持前后镜头切换、实时换算法/轮数与画面定格），不上传服务器。双击画布可快速将对比线归中。</li>
+        <li><strong>实时摄像头 & 本地运算：</strong>所有图像与实时摄像头视频流均在浏览器本地逐帧加密（默认后置主摄，支持翻转镜头、实时换算法/轮数与画面定格），不上传服务器。双击画布可快速将对比线归中。</li>
       </ul>
     </div>
   </div>
@@ -1672,7 +1672,8 @@
         splitRatio: 0.5,
         keyHex: '2b7e151628aed2a6abf7158809cf4f3c',
         prevKeyHex: null,
-        sample: 'penguin',
+        sample: 'uestc',
+        frameNonce: 0,
         cameraActive: false,
         cameraStarting: false,
         cameraFacing: 'environment',
@@ -1927,6 +1928,7 @@
         ctx.restore();
 
         state.plainData.set(srcCtx.getImageData(0, 0, SIZE, SIZE).data);
+        state.frameNonce = 0;
         state.prevCipherData = null;
         state.prevKeyHex = null;
         processAndRender();
@@ -1959,17 +1961,14 @@
         return words;
       }
 
-      function getCtrKeystream(hexStr, rounds) {
-        const norm = normalizeKeyHex(hexStr);
-        const cacheKey = `${norm}:${rounds}`;
-        let ks = ctrStreamCache.get(cacheKey);
-        if (ks) return ks;
-
-        ks = new Uint8Array(RGB_BYTES);
-        const w = getRoundKeyWords(norm);
+      function fillCtrKeystream(ks, hexStr, rounds, frameNonce) {
+        const w = getRoundKeyWords(hexStr);
         const full = rounds === 10 ? 9 : rounds;
         const w0 = w[0], w1 = w[1], w2 = w[2], w3 = w[3];
-        const k0 = IV_W0, k1 = IV_W1, k2 = IV_W2;
+        // Fresh per-frame nonce prevents stream-cipher nonce reuse (motion silhouette leakage) on live video
+        const k0 = IV_W0;
+        const k1 = IV_W1;
+        const k2 = (IV_W2 + (frameNonce >>> 0)) >>> 0;
         let k3 = IV_W3;
 
         for (let off = 0; off < RGB_BYTES; off += 16) {
@@ -1999,7 +1998,20 @@
           ks[off + 12] = s3 >>> 24; ks[off + 13] = (s3 >>> 16) & 255; ks[off + 14] = (s3 >>> 8) & 255; ks[off + 15] = s3 & 255;
           k3 = (k3 + 1) >>> 0;
         }
+        return ks;
+      }
 
+      function getCtrKeystream(hexStr, rounds, frameNonce, liveMode) {
+        // On live camera, nonce increments every frame: reuse preallocated rgbOutBuf directly (zero allocations)
+        if (liveMode) {
+          return fillCtrKeystream(rgbOutBuf, hexStr, rounds, frameNonce);
+        }
+        const norm = normalizeKeyHex(hexStr);
+        const cacheKey = `${norm}:${rounds}:${frameNonce}`;
+        let ks = ctrStreamCache.get(cacheKey);
+        if (ks) return ks;
+
+        ks = fillCtrKeystream(new Uint8Array(RGB_BYTES), norm, rounds, frameNonce);
         if (ctrStreamCache.size >= 2) {
           const oldest = ctrStreamCache.keys().next().value;
           ctrStreamCache.delete(oldest);
@@ -2032,7 +2044,8 @@
         POPCOUNT[i] = POPCOUNT[i >> 1] + (i & 1);
       }
 
-      function runCipherBuffer(plainRgba, outRgba, mode, rounds, keyHex) {
+      function runCipherBuffer(plainRgba, outRgba, mode, rounds, keyHex, frameNonce) {
+        const nonce = frameNonce >>> 0;
         if (mode === 'arnold') {
           // M^rounds mod SIZE for M = [[1, 1], [1, 2]] — single O(N^2) pass, exact equivalence
           let a = 1, b = 0, c = 0, d = 1;
@@ -2062,7 +2075,7 @@
         }
 
         if (mode === 'ctr') {
-          const ks = getCtrKeystream(keyHex, rounds);
+          const ks = getCtrKeystream(keyHex, rounds, nonce, state.cameraActive);
           for (let p = 0, q = 0; p < PIXEL_BYTES; p += 4, q += 3) {
             outRgba[p]     = plainRgba[p]     ^ ks[q];
             outRgba[p + 1] = plainRgba[p + 1] ^ ks[q + 1];
@@ -2110,8 +2123,8 @@
             rgbOutBuf[off + 12] = s3 >>> 24; rgbOutBuf[off + 13] = (s3 >>> 16) & 255; rgbOutBuf[off + 14] = (s3 >>> 8) & 255; rgbOutBuf[off + 15] = s3 & 255;
           }
         } else {
-          // CBC mode
-          let c0 = IV_W0, c1 = IV_W1, c2 = IV_W2, c3 = IV_W3;
+          // CBC mode (uses per-frame IV when streaming live video)
+          let c0 = IV_W0, c1 = IV_W1, c2 = (IV_W2 + nonce) >>> 0, c3 = IV_W3;
           for (let off = 0; off < RGB_BYTES; off += 16) {
             let s0 = (((rgbInBuf[off] << 24) | (rgbInBuf[off + 1] << 16) | (rgbInBuf[off + 2] << 8) | rgbInBuf[off + 3]) ^ c0 ^ w0) >>> 0;
             let s1 = (((rgbInBuf[off + 4] << 24) | (rgbInBuf[off + 5] << 16) | (rgbInBuf[off + 6] << 8) | rgbInBuf[off + 7]) ^ c1 ^ w1) >>> 0;
@@ -2154,13 +2167,13 @@
         const plain = state.plainData;
         const out = state.cipherData;
 
-        // Live camera 1-bit differential: re-encrypt same live frame with prevKeyHex so XOR diff stays live & exact
+        // Live camera 1-bit differential: re-encrypt same live frame with prevKeyHex & same frameNonce
         if (state.cameraActive && state.prevKeyHex && state.mode !== 'arnold') {
           if (!state.prevCipherData) state.prevCipherData = new Uint8ClampedArray(PIXEL_BYTES);
-          runCipherBuffer(plain, state.prevCipherData, state.mode, state.rounds, state.prevKeyHex);
+          runCipherBuffer(plain, state.prevCipherData, state.mode, state.rounds, state.prevKeyHex, state.frameNonce);
         }
 
-        runCipherBuffer(plain, out, state.mode, state.rounds, state.keyHex);
+        runCipherBuffer(plain, out, state.mode, state.rounds, state.keyHex, state.frameNonce);
         cipherCtx.putImageData(cipherImgData, 0, 0);
 
         if (!skipEntropy) {
@@ -2389,6 +2402,7 @@
         srcCtx.restore();
 
         state.plainData.set(srcCtx.getImageData(0, 0, SIZE, SIZE).data);
+        state.frameNonce = (state.frameNonce + 1) >>> 0;
         const needEntropy = (ts - lastEntropyTick) >= 180;
         if (needEntropy) lastEntropyTick = ts;
         processAndRender({ skipEntropy: !needEntropy });
@@ -2625,6 +2639,7 @@
           }
 
           setCameraUI(true);
+          state.sample = null;
           document.querySelectorAll('.sample-btn').forEach((b) => b.classList.remove('active'));
           captureAndEncryptCameraFrame(performance.now());
           scheduleNextCameraFrame();
@@ -2724,6 +2739,8 @@
           srcCtx.fillRect(0, 0, SIZE, SIZE);
           srcCtx.drawImage(img, sx, sy, side, side, 0, 0, SIZE, SIZE);
           state.plainData.set(srcCtx.getImageData(0, 0, SIZE, SIZE).data);
+          state.sample = null;
+          state.frameNonce = 0;
           state.prevCipherData = null;
           state.prevKeyHex = null;
           document.querySelectorAll('.sample-btn').forEach((b) => b.classList.remove('active'));
@@ -3300,7 +3317,7 @@
 
       updateModeUI();
       updateKeyUI();
-      drawSample('penguin');
+      drawSample('uestc');
     })();
   </script>
 </body>
